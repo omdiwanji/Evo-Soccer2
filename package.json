@@ -1,0 +1,11 @@
+{
+  "name": "evo-soccer-browser-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Playable 3D EVO SOCCER browser prototype",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "test": "node --test tests/core.test.cjs tests/private-rooms.test.mjs"
+  }
+}

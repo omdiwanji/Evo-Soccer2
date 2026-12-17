@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#071222" />
+    <title>EVO SOCCER</title>
+    <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/locker.css" />
+    <link rel="stylesheet" href="./src/sports-ui.css" />
+    <link rel="stylesheet" href="./src/shop-settings.css" />
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="game-canvas" aria-label="Evo Soccer 3D game"></canvas>
+
+      <section id="lobby" class="lobby lobby-home">
+        <header class="lobby-topbar">
+          <a class="lobby-title" href="#" aria-label="Evo Soccer lobby">EVO<span> SOCCER</span></a>
+          <nav class="nav-tabs lobby-nav" aria-label="Main navigation">
+            <button class="nav-tab active" data-tab="play">PLAY</button>
+            <button class="nav-tab" data-tab="customization">LOCKER</button>
+            <button class="nav-tab" data-tab="rewards">SHOP</button>
+            <button class="nav-tab" data-tab="settings">SETTINGS</button>
+          </nav>
+          <div class="lobby-wallet" aria-label="Coin balance"><span data-icon="coin"></span><b id="coin-value">0</b></div>
+        </header>
+
+        <aside class="profile-summary" aria-label="Local player profile">
+          <p>LOCAL PROFILE</p><h1>NovaStriker</h1>
+          <div><span class="evo-rank-badge" data-rank-badge></span><b id="rank-points">0 RP</b></div>
+          <div><span>Experience</span><b id="profile-xp">0 XP</b></div>
+        </aside>
+        <div id="lobby-notice" class="lobby-notice" aria-live="polite"></div>
+
+        <section class="lobby-action-area">
+          <div id="play-panel" class="tab-panel active">
+            <div id="mode-picker" class="mode-picker">
+              <button type="button" id="mode-toggle" aria-controls="mode-options" aria-expanded="false">
+                <span>Modes</span><b id="mode-current">Practice</b><i aria-hidden="true"></i>
+              </button>
+              <div id="mode-options" role="group" aria-label="Game modes" hidden>
+                <button type="button" data-mode="practice" aria-pressed="true"><span data-icon="ball"></span><span><b>Practice</b><small>Untimed free play</small></span></button>
+                <button type="button" data-mode="ai" aria-pressed="false"><span data-icon="clock"></span><span><b>1v1 vs AI</b><small>90-second match</small></span></button>
+                <button type="button" data-mode="private" aria-pressed="false"><span data-icon="lock"></span><span><b>Private match</b><small>1v1 with a friend</small></span></button>
+              </div>
+            </div>
+            <button id="play-button" class="play-button"><span>PLAY</span> <small>FREE PLAY</small></button>
+            <button type="button" id="training-button" class="secondary-action">Learn the controls</button>
+          </div>
+        </section>
+        <section id="rewards-panel" class="tab-panel full-menu shop-screen" aria-labelledby="shop-heading">
+          <div class="menu-inner shop-inner">
+            <div class="shop-manifest">
+              <header class="menu-heading"><h2 id="shop-heading">Equipment manifest</h2><span class="evo-rank-badge" data-rank-badge></span></header>
+              <section class="crate-showcase" aria-labelledby="crate-name">
+                <div class="crate-meta"><span class="crate-tier" data-rarity="rare">Rare container</span><span id="crate-featured">Featured</span><div class="shop-rotate"><span data-icon="clock"></span> Next feature in <time id="crate-timer"></time></div></div>
+                <div class="crate-title-row"><h3 id="crate-name" aria-live="polite"></h3><output id="crate-position" aria-label="Container position"></output></div>
+                <div class="crate-purchase"><button class="evo-button primary" id="open-crate" type="button">Open container</button><button class="evo-button" id="use-crate-token" type="button">Use earned crate</button></div>
+                <p class="crate-copy">One opening per 350 XP. Duplicates return <span class="coin-inline"><span data-icon="coin"></span> 15 coins</span>. <span id="crate-funds" hidden>Finish AI matches to earn coins.</span></p>
+              </section>
+              <section class="shop-stock"><h3>Items in this container</h3><div id="crate-odds" class="odds-grid"></div></section>
+            </div>
+            <div id="crate-carousel" role="group" aria-label="Container carousel">
+              <button type="button" id="crate-prev" class="evo-button crate-arrow" aria-label="Previous container"><span data-icon="chevron"></span></button>
+              <div id="crate-stage" class="preview-viewport">
+                <span class="crate-fallback" data-icon="crate"></span>
+                <div class="preview-note"><b id="shop-preview-caption"></b><button type="button" id="shop-preview-back" class="evo-button" hidden>Back to container</button></div>
+              </div>
+              <button type="button" id="crate-next" class="evo-button crate-arrow" aria-label="Next container"><span data-icon="chevron"></span></button>
+            </div>
+          </div>
+          <dialog id="crate-opening-stage" class="container-opening" aria-labelledby="crate-opening-name" tabindex="-1">
+            <header class="opening-header">
+              <button type="button" id="crate-cancel" class="evo-button" hidden>Back</button>
+              <h3 id="crate-opening-name"></h3>
+            </header>
+            <div id="crate-opening-preview" class="preview-viewport" data-surface="fallback">
+              <div class="opening-box-fallback" aria-hidden="true">
+                <div class="opening-fallback-burst"></div>
+                <div class="opening-fallback-crate">
+                  <span class="opening-box-face opening-box-front"><span class="opening-box-mark"></span></span>
+                  <span class="opening-box-face opening-box-side"></span>
+                  <span class="opening-box-face opening-box-lid"></span>
+                </div>
+              </div>
+            </div>
+            <button type="button" id="crate-trigger" class="crate-trigger" hidden><span class="evo-button primary">Click box to open</span></button>
+            <div id="crate-roulette" class="crate-roulette" aria-hidden="true" hidden>
+              <div id="crate-reel" class="crate-reel"></div>
+              <i class="crate-needle"></i>
+            </div>
+            <div id="crate-reveal" class="crate-reveal" hidden>
+              <div id="crate-result-thumb"></div><div><h4 id="crate-result-name"></h4><p id="crate-result-copy" role="status"></p></div>
+              <div class="reveal-actions"><button type="button" id="crate-claim" class="evo-button primary">Equip now</button><button type="button" id="crate-continue" class="evo-button">Continue</button></div>
+            </div>
+          </dialog>
+        </section>
+        <section id="settings-panel" class="tab-panel full-menu settings-screen" aria-labelledby="settings-heading">
+          <div class="menu-inner settings-inner">
+            <header class="menu-heading"><h2 id="settings-heading">Settings</h2></header>
+            <nav id="settings-tabs" class="settings-tabs" aria-label="Settings categories"></nav>
+            <div class="settings-workspace" tabindex="-1"><div id="settings-list" class="settings-list"></div><aside id="settings-detail" class="settings-detail" aria-label="Selected setting"></aside></div>
+            <footer class="settings-actions"><span id="settings-status" role="status"></span><button type="button" class="evo-button primary" id="settings-apply"><kbd>↵</kbd> Apply</button><button type="button" class="evo-button" id="settings-restore"><kbd aria-hidden="true">↺</kbd> Restore to default</button><button type="button" class="evo-button" id="settings-back"><kbd>Esc</kbd> Back</button></footer>
+          </div>
+        </section>
+        <section id="customization-panel" class="tab-panel split-locker" aria-labelledby="locker-heading">
+          <header class="locker-header"><h2 id="locker-heading">Locker</h2>
+            <nav class="locker-tabs" aria-label="Locker customization">
+              <button type="button" data-locker-view="identity" aria-controls="locker-identity" aria-pressed="true"><span data-icon="account"></span> Character <small data-locker-count="identity"></small></button>
+              <button type="button" data-locker-view="uniform" aria-controls="locker-uniform" aria-pressed="false"><span data-icon="kit"></span> Kit <small data-locker-count="uniform"></small></button>
+              <button type="button" data-locker-view="flow" aria-controls="locker-flow" aria-pressed="false"><span data-icon="bolt"></span> Flow Aura <small data-locker-count="aura"></small></button>
+              <button type="button" data-locker-view="ball" aria-controls="locker-gear" aria-pressed="false"><span data-icon="ball"></span> Ball Skins <small data-locker-count="ball"></small></button>
+              <button type="button" data-locker-view="trail" aria-controls="locker-gear" aria-pressed="false"><span data-icon="trail"></span> Ball Trails <small data-locker-count="trail"></small></button>
+              <button type="button" data-locker-view="goal" aria-controls="locker-gear" aria-pressed="false"><span data-icon="goal"></span> Goal FX <small data-locker-count="goal"></small></button>
+              <button type="button" data-locker-view="celebration" aria-controls="locker-gear" aria-pressed="false"><span data-icon="celebration"></span> Celebrations <small data-locker-count="celebration"></small></button>
+            </nav>
+          </header>
+          <div class="locker-scroll">
+            <div id="locker-identity" data-locker-pane="identity">
+              <section class="locker-group appearance-row"><h3>Player appearance</h3><button id="locker-face" type="button" class="evo-button" aria-pressed="false">Close-up</button></section>
+              <details class="locker-group character-section" open><summary>Hair</summary>
+                <div id="locker-hair-styles" class="locker-choices hair-styles" role="group" aria-label="Hairstyle"></div>
+                <details id="locker-classic-hair"><summary>Classic cuts</summary><div id="locker-classic-hair-styles" class="locker-choices hair-styles" role="group" aria-label="Classic hairstyles"></div></details>
+                <h3>Primary color</h3><div id="hair-colors" class="locker-colors appearance-colors" role="group" aria-label="Primary hair color"></div>
+                <h3>Secondary color</h3><div id="hair-tip-colors" class="locker-colors appearance-colors" role="group" aria-label="Secondary hair color"></div>
+                <div class="locker-choices" role="group" aria-label="Secondary color placement">
+                  <button type="button" data-locker-field="hairDye" data-locker-value="tips">Highlighted tips</button>
+                  <button type="button" data-locker-field="hairDye" data-locker-value="underlayer">Underlayer</button>
+                </div>
+              </details>
+              <details class="locker-group character-section"><summary>Face</summary>
+                <h3>Skin tone</h3><div id="skin-colors" class="locker-colors appearance-colors" role="group" aria-label="Skin tone"></div>
+                <h3>Expression</h3><div id="eye-shapes" class="locker-choices" role="group" aria-label="Eye shape"></div>
+                <h3>Eye color</h3><div id="eye-colors" class="locker-colors appearance-colors" role="group" aria-label="Eye color"></div>
+                <h3>Eye glow</h3><div id="eye-glow-colors" class="locker-colors appearance-colors" role="group" aria-label="Eye glow"></div>
+              </details>
+              <details class="locker-group character-section"><summary>Gear</summary>
+                <h3>Headgear</h3><div class="locker-choices" role="group" aria-label="Headgear"><button type="button" data-locker-field="headgear" data-locker-value="off">None</button><button type="button" data-locker-field="headgear" data-locker-value="band">Headband</button><button type="button" data-locker-field="headgear" data-locker-value="visor">Visor band</button></div>
+                <h3>Arm sleeves</h3><div class="locker-choices" role="group" aria-label="Arm sleeves"><button type="button" data-locker-field="sleeve" data-locker-value="off">None</button><button type="button" data-locker-field="sleeve" data-locker-value="left">Left</button><button type="button" data-locker-field="sleeve" data-locker-value="right">Right</button><button type="button" data-locker-field="sleeve" data-locker-value="both">Both</button></div>
+                <h3>Leg sleeves</h3><div class="locker-choices" role="group" aria-label="Leg sleeves"><button type="button" data-locker-field="leggings" data-locker-value="off">None</button><button type="button" data-locker-field="leggings" data-locker-value="on">Compression leggings</button></div>
+                <h3>Cleat style</h3><div class="locker-choices" role="group" aria-label="Cleat style"><button type="button" data-locker-field="bootStyle" data-locker-value="speed">Speed Blades</button><button type="button" data-locker-field="bootStyle" data-locker-value="aero">Aero Strikers</button><button type="button" data-locker-field="bootStyle" data-locker-value="carbon">EVO Carbon</button></div>
+                <h3>Cleat color</h3><div class="locker-choices" role="group" aria-label="Cleat color"><button type="button" data-locker-field="boots" data-locker-value="#121a25">Black</button><button type="button" data-locker-field="boots" data-locker-value="#e9f4f5">White</button><button type="button" data-locker-field="boots" data-locker-value="#00a8ff">Electric blue</button></div>
+              </details>
+            </div>
+            <div id="locker-uniform" data-locker-pane="uniform" hidden>
+            <div class="squad-row">
+              <div><h3>Squad kit</h3><p>Use team colors in matches.</p></div>
+              <div class="locker-toggle" role="group" aria-label="Squad kit">
+                <button type="button" data-locker-field="squad" data-locker-value="off">Off</button>
+                <button type="button" data-locker-field="squad" data-locker-value="on">On</button>
+              </div>
+            </div>
+            <section class="locker-group"><h3>Jersey style</h3><div class="locker-choices" role="group" aria-label="Jersey style">
+              <button type="button" data-locker-field="pattern" data-locker-value="solid">Solid</button>
+              <button type="button" data-locker-field="pattern" data-locker-value="stripes">Stripes</button>
+              <button type="button" data-locker-field="pattern" data-locker-value="panels">Side panels</button>
+              <button type="button" data-locker-field="pattern" data-locker-value="retro">Retro piping</button>
+              <button type="button" data-locker-field="pattern" data-locker-value="fade">Fade</button>
+              <button type="button" data-locker-field="pattern" data-locker-value="sash">Sash</button>
+            </div></section>
+            <div class="locker-color-pair">
+              <section class="locker-group"><h3>Primary</h3><div id="primary-colors" class="locker-colors" role="group" aria-label="Primary uniform color"></div></section>
+              <section class="locker-group"><h3>Secondary</h3><div id="secondary-colors" class="locker-colors" role="group" aria-label="Secondary trim and number color"></div></section>
+            </div>
+            <section class="locker-group number-row">
+              <h3><label for="jersey-number">Jersey number</label></h3>
+              <div class="number-stepper">
+                <button type="button" data-number-step="-1" aria-label="Decrease jersey number">−</button>
+                <input type="number" id="jersey-number" min="0" max="99" step="1" inputmode="numeric" value="7" />
+                <button type="button" data-number-step="1" aria-label="Increase jersey number">+</button>
+              </div>
+            </section>
+            <section class="locker-group"><h3>Inner compression layer</h3><div class="locker-choices" role="group" aria-label="Inner compression layer">
+              <button type="button" data-locker-field="compression" data-locker-value="off">Off</button>
+              <button type="button" data-locker-field="compression" data-locker-value="on">Piped bodysuit</button>
+            </div></section>
+            </div>
+            <div id="locker-flow" data-locker-pane="flow" hidden>
+              <section class="locker-group"><h3>Ego aura</h3><div id="locker-aura-choices" class="aura-choices" role="group" aria-label="Ego aura"></div></section>
+              <section class="locker-group aura-action"><p id="locker-aura-source" role="status"></p><div><button type="button" id="locker-aura-preview" class="evo-button">Preview aura</button><button type="button" id="locker-aura-equip" class="evo-button primary">Equip aura</button></div></section>
+            </div>
+            <div id="locker-gear" data-locker-pane="gear" hidden>
+            <section class="locker-group locker-cosmetics" aria-labelledby="locker-cosmetics-heading">
+              <h3 id="locker-cosmetics-heading">Match cosmetics</h3>
+              <div id="locker-cosmetic-items"></div>
+              <div class="locker-actions"><button type="button" id="locker-preview-action" class="evo-button">Preview</button><button type="button" id="locker-equip-item" class="evo-button primary">Equip</button></div>
+            </section>
+            </div>
+          </div>
+        </section>
+        <div id="locker-preview" class="locker-preview-drag" tabindex="0" role="group" aria-label="Drag or use left and right arrows to rotate. Home to reset." hidden>
+          <div id="locker-effect-stage" hidden><div class="preview-viewport"><span class="crate-fallback" data-icon="ball"></span></div></div>
+          <div id="locker-preview-meta" class="locker-preview-meta" hidden><b id="locker-preview-name"></b><button type="button" class="evo-button" id="locker-preview-stop">Close preview</button></div>
+          <span class="locker-rotation-hint">Drag to rotate <i>← / →</i></span>
+        </div>
+      </section>
+
+      <section id="hud" class="hud hidden">
+        <div class="match-profile"><span class="evo-rank-badge" data-rank-badge></span></div>
+        <header class="match-top"><div class="team-score blue-team"><span>BLUE</span><b id="blue-score">0</b></div><div class="timer"><span id="match-time">1:30</span><small id="match-state">KICKOFF</small></div><div class="team-score red-team"><b id="red-score">0</b><span>RED</span></div></header>
+        <div class="objective"><span class="pulse"></span><span id="objective-text">LOOSE BALL</span><span id="arena-name"></span></div>
+        <div id="ball-locator" class="ball-locator" aria-hidden="true" hidden><i id="ball-arrow"></i></div>
+        <div id="kick-power" class="kick-power" hidden><div><b id="kick-label"></b><span>RELEASE TO KICK</span></div><div class="kick-track"><i id="kick-fill"></i></div></div>
+        <aside id="control-keys" class="control-keycaps" aria-label="Control guide">
+          <button type="button" id="toggle-keys" class="key-toggle" aria-controls="keycap-layout"><i></i></button>
+          <div id="keycap-layout" class="keycap-layout">
+            <div class="key-cluster">
+              <div class="keycap q" data-keycap="burst"><kbd>Q</kbd><small>Press</small></div>
+              <div class="keycap w" data-keycap="forward"><kbd>W</kbd><small>↑</small></div>
+              <div class="keycap a" data-keycap="left"><kbd>A</kbd><small>←</small></div>
+              <div class="keycap s" data-keycap="back"><kbd>S</kbd><small>↓</small></div>
+              <div class="keycap d" data-keycap="right"><kbd>D</kbd><small>→</small></div>
+            </div>
+            <div class="keycap space" data-keycap="touch"><kbd>SPACE</kbd><small>Intercept</small></div>
+            <div class="key-cluster">
+              <div class="keycap i" data-keycap="shoot"><kbd>I</kbd><small>Slide</small></div>
+              <div class="keycap j" data-keycap="skill"><kbd>J</kbd><small>Jockey</small></div>
+              <div class="keycap k" data-keycap="guard"><kbd>K</kbd><small>Poke</small></div>
+              <div class="keycap l" data-keycap="pass"><kbd>L</kbd><small>Backstep</small></div>
+            </div>
+          </div>
+        </aside>
+        <div id="finish-hint" class="finish-hint" hidden></div>
+        <div id="stamina-wrap" class="stamina-wrap"><div class="stamina-label"><span id="drive-label">DRIVE</span><span id="stamina-value">100</span></div><div class="stamina-bar"><i id="stamina-fill"></i></div><div id="ego-flow" class="ego-flow" role="status" hidden></div></div>
+        <div id="toast" class="toast"></div>
+        <div id="keeper-feed" class="keeper-feed" role="status" hidden></div>
+        <div id="kickoff" class="kickoff"></div>
+        <div id="goal-fade" class="goal-fade" aria-hidden="true"></div>
+        <div id="goal-extra" class="goal-replay-card" aria-live="polite" hidden>
+          <b id="goal-title"></b>
+          <div><strong id="goal-scorer"></strong><span id="goal-speed"></span></div>
+        </div>
+        <div id="training-guide" class="match-extra training-guide" hidden><b></b><span></span><button type="button">Skip</button></div>
+        <button type="button" id="skip-replay" class="exit-button skip-replay" hidden>SKIP REPLAY</button>
+        <button id="exit-button" class="exit-button">ESC <span>PAUSE</span></button>
+      </section>
+
+      <dialog id="private-match" class="private-match" aria-labelledby="private-heading">
+        <header><div><h2 id="private-heading">Private match</h2><p>1v1 · 90 seconds</p></div><button id="private-close" type="button" class="evo-button">Back</button></header>
+        <form id="private-entry">
+          <button id="private-create" type="button" class="evo-button primary">Create room</button>
+          <div class="private-join"><label for="private-code">Room code</label><input id="private-code" maxlength="6" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="6 characters"><button class="evo-button" type="submit">Join room</button></div>
+        </form>
+        <div id="private-waiting" hidden>
+          <p>Room code <strong id="private-room-code"></strong></p>
+          <div class="private-join"><label for="private-share">Invite link</label><input id="private-share" readonly><button type="button" class="evo-button" id="private-copy">Copy link</button></div>
+          <button id="private-start" class="evo-button primary" type="button" disabled>Start match</button>
+        </div>
+        <p id="private-status" role="status"></p>
+      </dialog>
+      <section id="pause-screen" class="end-screen" hidden><div class="end-card glass"><h2 id="pause-heading">PAUSED</h2><button type="button" id="resume-match" class="play-button">RESUME</button><button type="button" id="leave-match" class="secondary-action">Leave match</button></div></section>
+      <section id="end-screen" class="end-screen hidden" aria-labelledby="end-title">
+        <div class="match-summary">
+          <header class="summary-head"><div><p class="eyebrow">MATCH SUMMARY</p><h2 id="end-title">SESSION COMPLETE</h2><div id="summary-mvp"></div></div><div class="final-score"><b id="final-blue">0</b><span>:</span><b id="final-red">0</b></div></header>
+          <div class="summary-body"><div class="summary-table"><table><thead><tr id="summary-players"></tr></thead><tbody id="summary-stats"></tbody></table><p class="summary-keeper-totals" id="summary-keepers"></p></div>
+          <aside class="summary-rewards"><h3>Coins earned</h3><ul id="summary-payout"></ul><div class="summary-money"><b>Total</b><b id="summary-total"></b></div><div class="summary-money"><span>Wallet</span><b id="summary-wallet"></b></div><div class="summary-rank"><span class="evo-rank-badge" data-rank-badge></span><b id="summary-rp"></b></div><p id="end-summary"></p></aside></div>
+          <footer class="summary-actions"><button type="button" id="return-button" class="evo-button">RETURN TO LOBBY</button><button type="button" id="play-again" class="evo-button primary">PLAY AGAIN</button></footer>
+        </div>
+      </section>
+      <div id="reticle" class="reticle hidden"></div>
+    </main>
+    <!-- Classic local scripts deliberately support direct file:// opening as well as a local server. -->
+    <script src="./src/vendor/three.min.js"></script>
+    <script src="./src/input.js"></script>
+    <script src="./src/arena-themes.js"></script>
+    <script src="./src/arena-lighting.js"></script>
+    <script src="./src/arena-details.js"></script>
+    <script src="./src/arena-stadium-detail.js"></script>
+    <script src="./src/pitch-grass.js"></script>
+    <script src="./src/arena-environment.js"></script>
+    <script src="./src/arena-world-detail.js"></script>
+    <script src="./src/neon-rooftop.js"></script>
+    <script src="./src/ocean-cargo-ship.js"></script>
+    <script src="./src/jungle-canopy.js"></script>
+    <script src="./src/arena-venue-props.js"></script>
+    <script src="./src/gameplay-audio.js"></script>
+    <script src="./src/control-hud.js"></script>
+    <script src="./src/sports-camera.js"></script>
+    <script src="./src/athletic-animation.js"></script>
+    <script src="./src/athlete-style.js"></script>
+    <script src="./src/athlete-mesh.js"></script>
+    <script src="./src/athlete-hair.js"></script>
+    <script src="./src/athlete-aura-effects.js"></script>
+    <script src="./src/athlete-flow.js"></script>
+    <script src="./src/player-visual.js"></script>
+    <script src="./src/ego-flow.js"></script>
+    <script src="./src/player-movement.js"></script>
+    <script src="./src/ball-skins.js"></script>
+    <script src="./src/ball-control.js"></script>
+    <script src="./src/ball-vfx.js"></script>
+    <script src="./src/rank-profile.js"></script>
+    <script src="./src/ui-kit.js"></script>
+    <script src="./src/match-summary.js"></script>
+    <script src="./src/rewards.js"></script>
+    <script src="./src/cosmetic-signatures.js"></script>
+    <script src="./src/crate-opening.js"></script>
+    <script src="./src/cosmetic-effects.js"></script>
+    <script src="./src/settings.js"></script>
+    <script src="./src/tactical-ai.js"></script>
+    <script src="./src/goalkeeper-visual.js"></script>
+    <script src="./src/goalkeeper-ai.js"></script>
+    <script src="./src/post-goal.js"></script>
+    <script src="./src/match-extras.js"></script>
+    <script src="./src/lobby-camera.js"></script>
+    <script src="./src/lobby-locker-room.js"></script>
+    <script src="./src/locker.js"></script>
+    <script src="./src/private-match.js"></script>
+    <script src="./src/main.js"></script>
+  </body>
+</html>
