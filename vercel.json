@@ -1,0 +1,5 @@
+{
+  "framework": null,
+  "buildCommand": "mkdir -p dist && cp -R index.html src dist/",
+  "outputDirectory": "dist"
+}
