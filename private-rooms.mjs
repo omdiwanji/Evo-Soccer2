@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
+import { teamRooms } from './team-rooms.mjs';
 
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const ARENAS = new Set(['pro','neon','ocean','favela','ice','moss']);
@@ -37,6 +38,7 @@ async function readMessage(req) {
 }
 
 export function privateRooms(server) {
+  const teams=teamRooms(server);
   const rooms=new Map(), members=new Map();
 
   function inviteOrigin(req) {
@@ -124,6 +126,12 @@ export function privateRooms(server) {
 
   return async function handleRooms(req,res,url) {
     try {
+      if(req.method==='GET' && url.pathname==='/api/private/team/events') return teams.events(req,res,url);
+      if(req.method==='POST' && url.pathname==='/api/private/team'){
+        const result=teams.call(await readMessage(req));
+        if(!result) return res.writeHead(204).end();
+        return json(res,200,{...result,inviteOrigin:inviteOrigin(req)});
+      }
       if (req.method==='GET' && url.pathname==='/api/private/events') { openStream(req,res,url); return; }
       if (req.method!=='POST' || url.pathname!=='/api/private') throw new RoomError(404,'Room endpoint unavailable.');
       const {action,token,code,arena,data}=await readMessage(req);

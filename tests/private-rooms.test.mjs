@@ -89,3 +89,39 @@ test('two private seats join by code, then exchange input and frames until a pla
   await send('leave',{token:guest.token});
   assert.equal((await send('join',{code:host.code})).status,404);
 });
+
+test('team rooms preserve occupied seats across host transfer and AI rematches',async t=>{
+  const {teamRooms}=await import('../team-rooms.mjs');
+  const server=http.createServer();
+  const {call,events}=teamRooms(server);
+  t.after(()=>server.emit('close'));
+  const h=call({action:'create',data:{size:4}});
+  const join=()=>call({action:'join',code:h.code});
+  const b=join(), c=join(), d=join();
+  assert.throws(join,/full/);
+  const send=(m,action,data={})=>call({token:m.token,action,data:{round:m.round,arena:'pro',...data}});
+  assert.throws(()=>send(b,'fill',{fill:true}),/Invalid/);
+  assert.throws(()=>send(h,'team',{side:1}),/full/);
+  for(const m of [h,b,c,d]){
+    const stream=new http.ServerResponse({method:'GET'});
+    // The HTTP adapter is tested separately. Mark presence using the SSE handler.
+    stream.write=()=>true;
+    stream.end=()=>{};
+    events(null,stream,new URL('http://localhost/?token='+m.token));
+    send(m,'sync');
+  }
+  let r;
+  for(const m of [h,b,c,d]) r=send(m,'ready');
+  assert.equal(r.lineup.length,4);
+  send(h,'leave');
+  r=send(b,'sync');
+  assert.equal(r.leader,b.id);
+  assert.equal(r.members.length,3);
+  assert.equal(r.arena,'pro');
+  r=send(r,'finish',{result:{score:[1,0]}});
+  send(r,'fill',{fill:true});
+  assert.equal(send(r,'team',{side:0}).members[0].slot,0);
+  for(const m of [b,c,d])r=send(send(m,'sync'),'ready');
+  assert.equal(r.round,2);
+  assert.equal(r.lineup.length,3);
+});
