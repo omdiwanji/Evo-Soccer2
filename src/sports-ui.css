@@ -183,3 +183,27 @@ button:active { translate:0 1px; }
 @media(prefers-reduced-motion:reduce) {
   .keycap-layout,.keycap,.lobby,.tab-panel.active { transition:none; animation:none; }
 }
+
+/* Shared private lobby */
+#lobby.in-room :is(.lobby-title,.profile-summary,#mode-picker,#play-button,#training-button),
+#room-tags[hidden],#room-leave[hidden],#private-waiting[hidden] { display:none!important }
+#room-leave { align-self:center; background:#121a2f; color:white; border:1px solid #00a8ff; min-height:38px; padding:0 12px }
+#room-leave:hover { background:#00a8ff; color:#0b0d12 }
+#private-waiting { display:grid; gap:7px; width:100% }
+#private-copy { width:100%; margin:0; font-size:12px; color:white }
+#private-room-code { color:#00a8ff; font:700 15px monospace; letter-spacing:.08em }
+#private-start { width:100%; margin:0; font-size:21px; min-height:52px }
+#private-start:disabled { background:#121a2f; color:white; font-size:16px; cursor:default }
+#room-note { color:white; text-align:center }
+#room-note:empty { display:none }
+#room-tags { position:absolute; top:max(68px,13vh); left:50%; transform:translateX(-50%); display:flex; justify-content:center; gap:clamp(8px,4vh,52px); pointer-events:none }
+#room-tags span { width:clamp(132px,27vh,196px); text-align:center; color:#fff; background:#0b0d12ed; border-bottom:3px solid #1e90ff; padding:9px 2px; font:800 clamp(10px,1.55vh,13px) Arial,sans-serif; white-space:nowrap }
+#room-tags .ready { color:#0b0d12; background:#00a8ff; border-color:white }
+@media(max-width:700px){
+ #lobby.in-room .lobby-wallet {display:none}
+ #lobby.in-room .lobby-topbar {gap:2px}
+ #room-leave {font-size:10px;padding:0 6px}
+ #lobby.in-room .nav-tab {min-width:0;padding:0 6px}
+ #lobby.in-room .lobby-action-area {bottom:8px}
+}
+#private-copy { display:flex; align-items:center; justify-content:center; gap:6px; min-height:40px }

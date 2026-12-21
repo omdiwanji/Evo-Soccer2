@@ -708,10 +708,10 @@ class Game {
     document.getElementById('leave-match').addEventListener('click', () => this.showLobby());
     document.getElementById('training-button').addEventListener('click', () => { this.trainingReturnMode = this.mode; this.mode = 'training'; this.start(); });
     this.ui.skipReplay.addEventListener('click', () => this.skipReplay());
-    document.querySelector('#return-button').addEventListener('click', () => this.showLobby());
+    document.querySelector('#return-button').addEventListener('click', () => this.showLobby(true));
     document.querySelector('#play-again').addEventListener('click', () => {
       if (this.mode!=='private') this.start();
-      else { this.showLobby(); this.privateMatch.open(); }
+      else this.showLobby(true);
     });
   }
   bindModePicker() {
@@ -768,6 +768,7 @@ class Game {
     this.ui.lobby.classList.toggle('locker-open', locker);
     this.ui.lobby.classList.toggle('full-menu-open',tab === 'rewards' || tab === 'settings');
     this.lobbyCamera.setTab(tab);
+    this.privateMatch?.renderRoom();
     this.rewards.activate(tab);
     if (locker) this.rewards.selectLocker(this.locker.section);
     if (tab === 'settings') document.querySelector('.settings-workspace').focus();
@@ -911,12 +912,12 @@ class Game {
     if (this.mode === 'training') this.training.start();
     document.getElementById('pause-heading').textContent=this.mode==='private' ? 'MATCH MENU' : 'PAUSED';
     document.querySelector('#exit-button span').textContent=this.mode==='private' ? 'MENU' : 'PAUSE';
-    document.getElementById('play-again').textContent=this.mode==='private' ? 'NEW ROOM' : 'PLAY AGAIN';
+    document.getElementById('play-again').textContent=this.mode==='private' ? 'ROOM LOBBY' : 'PLAY AGAIN';
     if (this.mode!=='training') this.toast(this.mode==='private' ? 'PRIVATE 1V1' : isAIMatch(this.mode) ? (this.matchRanked ? `1V1 · ${this.profile.name.toUpperCase()}` : '1V1 EXHIBITION') : 'PRACTICE');
   }
-  showLobby() {
+  showLobby(keepRoom=false) {
     this.playing = false;
-    this.privateMatch.close();
+    if (!keepRoom) this.privateMatch.close();
     this.player=this.duelPlayers[0];
     this.goalPause = 0;
     this.postGoal.reset();
@@ -939,6 +940,7 @@ class Game {
     this.cameraThree.near=.1;
     this.cameraThree.far=160;
     this.player.reset(0, 0, 0);
+    if (this.privateMatch.session) this.opponent.reset(0,0,0);
     this.player.group.scale.setScalar(1.35);
     this.locker.apply();
     this.refreshProfile();
@@ -949,6 +951,7 @@ class Game {
     this.cosmetics.clear();
     this.ball.mesh.visible = false;
     for (const actor of this.actors.slice(1)) actor.group.visible = false;
+    this.privateMatch.renderRoom();
     this.lobbyCamera.update(0, true);
   }
   resetKickoff() {
@@ -1123,6 +1126,7 @@ class Game {
           this.ui.lobby.style.setProperty('--lobby-content-opacity',1-THREE.MathUtils.smoothstep(this.lobbyFade,0,.76));
         }
         this.player.visual.animate(dt, 0, 0);
+        if (this.lobbyCamera.pair) this.opponent.visual.animate(dt,0,0);
         this.lobbyCamera.openingTime=this.rewards.cratePreview.openTime;
         if (this.tab!=='settings') this.lobbyCamera.update(menuDt);
         this.lockerAccent.step(menuDt,this.player.group.position,this.player.group.rotation.y,

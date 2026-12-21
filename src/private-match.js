@@ -36,9 +36,15 @@ class PrivateMatch {
     this.game=game;
     this.cloud=location.protocol==='https:' && window.EVO_SUPABASE;
     this.dialog=document.getElementById('private-match');
-    const find=id=>this.dialog.querySelector('#private-'+id);
+    const find=id=>document.getElementById('private-'+id);
     this.entry=find('entry'); this.waiting=find('waiting'); this.status=find('status');
     this.code=find('code'); this.share=find('share'); this.start=find('start');
+    this.leave=findRoom('leave');
+    this.tags=findRoom('tags');
+    this.note=findRoom('note');
+    function findRoom(id) { return document.getElementById('room-'+id); }
+    this.leave.onclick=()=>{ this.close(); this.game.selectTab('play'); };
+    window.addEventListener('pagehide',()=>this.close());
     this.input=new PrivateInput();
     this.neutral=new PrivateInput();
     this.position=new THREE.Vector3();
@@ -51,8 +57,8 @@ class PrivateMatch {
     this.dialog.addEventListener('cancel',event=>{ event.preventDefault(); this.close(); });
     this.start.addEventListener('click',()=>this.startMatch());
     find('copy').addEventListener('click',async()=>{
-      try { await navigator.clipboard.writeText(this.share.value); this.status.textContent='Invite link copied.'; }
-      catch { this.share.select(); this.status.textContent='Invite link selected. Copy it to share.'; }
+      try { await navigator.clipboard.writeText(this.share.value); this.note.textContent='Invite link copied.'; }
+      catch { this.share.hidden=false; this.share.select(); }
     });
   }
 
@@ -91,14 +97,21 @@ class PrivateMatch {
       const session=await this.send(action,{code});
       if (!this.dialog.open) { this.send('leave',{},session).catch(()=>{}); return; }
       this.session=session;
+      // Keep the offline AI's original rig intact when friends change outfits.
+      const actor=this.game.opponent;
+      this.offlineVisual=actor.visual;
+      this.friendVisual??=new PlayerVisual(0x00a8ff,0xc58863,7);
+      this.swapVisual(this.friendVisual);
       this.entry.hidden=true;
       this.waiting.hidden=false;
-      this.dialog.querySelector('#private-room-code').textContent=session.code;
+      document.getElementById('private-room-code').textContent=session.code;
       const invite=new URL(location.pathname,session.inviteOrigin ?? location.origin);
       invite.searchParams.set('room',session.code);
       this.share.value=invite.href;
-      this.start.hidden=!this.host;
-      this.start.disabled=true;
+      this.dialog.close();
+      this.note.textContent='';
+      this.room=session;
+      this.renderRoom();
       this.connect(session);
     } catch (error) { this.status.textContent=error.message; }
     finally { this.pending=false; }
@@ -110,15 +123,21 @@ class PrivateMatch {
     const listen=(type,handle)=>stream.addEventListener(type,event=>{
       if (this.session===session) handle(JSON.parse(event.data));
     });
-    listen('room',room=>{
-      this.start.disabled=!room.ready || room.started;
-      this.status.textContent=room.ready ? this.host ? 'Opponent connected. Ready to start.' : 'Connected. Waiting for the host to start.' : 'Waiting for the other player…';
-      if (room.started && !this.started && Object.hasOwn(ARENA_NAMES,room.arena)) this.begin(room.arena);
-      else if (room.started && !room.ready && this.game.playing) this.game.toast('OPPONENT RECONNECTING');
+    listen('room',room=>this.updateRoom(room));
+    listen('look',data=>{
+      if (this.started || !this.room?.paired || data.round!==this.room.round || !data.look) return;
+      const key=JSON.stringify(data.look);
+      if (this.lookKey===key) return;
+      const look=this.game.locker.validateLook(data.look);
+      look.aura=Object.hasOwn(EVO_AURAS,data.look.aura)?data.look.aura:'off';
+      this.remoteLook=look;
+      this.lookKey=key;
+      applyAthleteAppearance(this.game.opponent.visual,look);
+      this.renderRoom();
     });
     listen('closed',({message})=>this.closed(message));
-    listen('input',({keys})=>{ if (this.host && this.started) this.receiveInput(keys); });
-    listen('frame',state=>{ if (this.guest && this.started) this.receiveFrame(state); });
+    listen('input',({keys,round})=>{ if (this.host && this.started && round===this.room.round) this.receiveInput(keys); });
+    listen('frame',state=>{ if (this.guest && this.started && state.round===this.room.round && !this.sentFinish) this.receiveFrame(state); });
     stream.onopen=()=>{ clearTimeout(this.reconnect); this.reconnect=null; };
     stream.onerror=()=>{
       if (!this.session || this.reconnect) return;
@@ -128,10 +147,69 @@ class PrivateMatch {
     };
   }
 
+  swapVisual(visual) {
+    const actor=this.game.opponent;
+    actor.group.remove(actor.visual.group,actor.visual.shadow);
+    actor.visual=visual;
+    actor.group.add(visual.group,visual.shadow);
+    visual.resetAnimation();
+  }
+
+  updateRoom(room) {
+    const wasPlaying=this.started;
+    const changedSeat=this.session.role!==room.role;
+    this.session.role=room.role;
+    this.room=room;
+    if (!room.paired || changedSeat) {
+      this.remoteLook=this.lookKey=null;
+      this.note.textContent=changedSeat?'You are now the host.':'';
+    }
+    if (!room.started) {
+      this.started=false;
+      this.finalFrame=null;
+      if (wasPlaying && this.game.playing) this.game.showLobby(true);
+    } else if (!wasPlaying && Object.hasOwn(ARENA_NAMES,room.arena)) {
+      this.begin(room.arena);
+    }
+    this.renderRoom();
+  }
+
+  renderRoom() {
+    const g=this.game, room=this.room;
+    const active=!!this.session;
+    this.waiting.hidden=this.leave.hidden=!active;
+    g.ui.lobby.classList.toggle('in-room',active);
+    if (!g.lobbyStage.visible) return;
+    const paired=!!room?.paired && g.tab==='play';
+    this.tags.hidden=!paired;
+    g.lobbyCamera.pair=paired;
+    g.player.position.x=paired ? (this.host?-.74:.74) : 0;
+    const other=g.opponent;
+    other.group.visible=paired && !!this.remoteLook;
+    if (other.group.visible) {
+      other.group.scale.setScalar(1.35);
+      other.position.set(-g.player.position.x,0,0);
+      other.group.rotation.set(0,0,0);
+      other.label.visible=false;
+    }
+    if (!active) return;
+    this.voted=this.host?room.hostVote:room.guestVote;
+    this.start.disabled=!room.ready || !this.remoteLook || room.started;
+    this.start.firstElementChild.textContent=room.started?'FINALIZING':!room.paired?'WAITING FOR PLAYER':
+      !room.ready || !this.remoteLook?'CONNECTING':this.voted?'CANCEL READY':'READY UP';
+    [...this.tags.children].forEach((tag,i)=>{
+      const ready=i?room.guestVote:room.hostVote;
+      tag.classList.toggle('ready',!!ready);
+      tag.textContent=(i?'GUEST':'HOST')+((i?this.guest:this.host)?' · YOU':'')+(ready?'  ✓ READY':'  · NOT READY');
+    });
+  }
+
   async startMatch() {
     this.start.disabled=true;
-    try { await this.send('start',{arena:this.game.selectArena()}); }
-    catch (error) { this.status.textContent=error.message; this.start.disabled=false; }
+    this.note.textContent='';
+    try {
+      await this.send(this.voted?'cancel':'ready',{code:String(this.room.round),arena:this.game.selectArena()});
+    } catch (error) { this.note.textContent=error.message; this.renderRoom(); }
   }
 
   close() {
@@ -141,10 +219,16 @@ class PrivateMatch {
   }
 
   release() {
+    if (this.offlineVisual) {
+      this.swapVisual(this.offlineVisual);
+      this.offlineVisual=null;
+    }
     clearTimeout(this.reconnect);
     this.reconnect=null;
     this.stream?.close();
-    this.stream=this.session=null;
+    this.stream=this.session=this.room=this.remoteLook=this.lookKey=this.finalFrame=null;
+    this.share.hidden=true;
+    this.renderRoom();
     this.started=false;
     this.input.clear();
     this.game.audio.onContact=null;
@@ -164,6 +248,9 @@ class PrivateMatch {
   begin(arena) {
     const g=this.game;
     this.started=true;
+    this.game.lobbyCamera.pair=false;
+    this.note.textContent='';
+    this.viewEpoch=null;
     this.sequence=0;
     this.sentFinish=false;
     this.networkClock=0;
@@ -180,6 +267,8 @@ class PrivateMatch {
     this.dialog.close();
     g.setMode('private');
     g.start(arena);
+    applyAthleteAppearance(g.player.visual,g.locker.appearance(),g.locker.squadColors(g.player.team));
+    if (this.remoteLook) applyAthleteAppearance(g.duelPlayers[this.host?1:0].visual,this.remoteLook);
     this.actors=[...g.duelPlayers,...g.keeperSystem.active];
     this.nodes=this.actors.flatMap(actor=>[actor.group,...actor.visual.replayNodes(false)]);
     if (this.host) g.audio.onContact=(...contact)=>{ if (this.contacts.length<12) this.contacts.push(contact); };
@@ -218,7 +307,20 @@ class PrivateMatch {
   }
 
   tick(dt) {
-    if (!this.started || !this.session || this.sentFinish) return;
+    if (!this.session) return;
+    // Repeat appearance snapshots so late joins and reconnects recover automatically.
+    this.nextPulse=(this.nextPulse||0)-dt;
+    if (!this.started || this.sentFinish || this.finalFrame) {
+      if (this.nextPulse>0) return;
+      this.nextPulse=.55;
+      const round=this.room.round;
+      if (!this.started && this.room.paired) {
+        this.send('look',{data:{round,look:this.game.locker.appearance()}}).catch(()=>{});
+      } else if (this.started && this.guest && this.sentFinish) {
+        this.send('finish',{code:String(round)}).catch(()=>{});
+      } else if (this.finalFrame) this.relay('frame',this.finalFrame,this.session);
+      return;
+    }
     const {game:g}=this;
     this.networkClock+=dt;
     if (this.guest && !g.paused && g.playing) {
@@ -234,18 +336,17 @@ class PrivateMatch {
       const {forward,aimElevation,turnRate}=g.camera;
       const keys=[axis.x,axis.y,held,this.pendingTaps,Math.atan2(forward.x,forward.z),aimElevation,turnRate,g.input.resetCount];
       this.pendingTaps=0;
-      this.relay('input',{keys},session);
+      this.relay('input',{keys,round:this.room.round},session);
     } else if (this.sending!==session) {
       const data=this.frame();
+      if (data.finished) this.finalFrame=data;
       this.relay('frame',data,session);
     }
   }
 
   relay(action,data,session) {
     this.sending=session;
-    this.send(action,{data},session).then(()=>{
-      if (this.session===session && data.finished) this.sentFinish=true;
-    }).catch(()=>{}).finally(()=>{ if (this.sending===session) this.sending=null; });
+    this.send(action,{data},session).catch(()=>{}).finally(()=>{ if (this.sending===session) this.sending=null; });
   }
 
   frame() {
@@ -260,7 +361,7 @@ class PrivateMatch {
     const event=g.postGoal.event;
     const stage=g.postGoal.stage;
     const finished=!g.playing;
-    return { n:++this.sequence,epoch:this.epoch,score:[g.blue,g.red],clock:g.matchTime,kickoff:g.kickoffTime,
+    return { round:this.room.round,n:++this.sequence,epoch:this.epoch,score:[g.blue,g.red],clock:g.matchTime,kickoff:g.kickoffTime,
       pose, velocity:this.actors.flatMap(actor=>actor.velocity.toArray().map(round)), owner:this.actors.indexOf(ball.owner),
       ball:[...ball.position.toArray(),...ball.mesh.quaternion.toArray(),...ball.velocity.toArray(),ball.spinY,ball.reboundTime].map(round),
       drive:[m.stamina,m.shieldTime,m.shieldRecharge,m.shielding,m.shieldNeedsRelease,m.cooldown,k.charge?.key,k.charge?.time],

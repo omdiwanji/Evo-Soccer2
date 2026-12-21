@@ -58,7 +58,8 @@ export function privateRooms(server) {
   }
 
   function info(room, member) {
-    return {code:room.code, role:member.role, ready:Boolean(room.host.stream && room.guest?.stream), started:room.started, arena:room.arena};
+    return {code:room.code, role:member.role, round:room.round, paired:!!room.guest,
+      hostVote:!!room.host.vote,guestVote:!!room.guest?.vote, ready:Boolean(room.host.stream && room.guest?.stream), started:room.started, arena:room.arena};
   }
 
   function announce(room) {
@@ -75,17 +76,13 @@ export function privateRooms(server) {
   function leave(member, reason) {
     const {room}=member;
     if (!members.has(member.token)) return;
-    if (member.role==='guest' && !room.started) {
-      disconnect(member);
-      room.guest=null;
-      announce(room);
-      return;
-    }
-    rooms.delete(room.code);
-    for (const seat of [room.host,room.guest]) if (seat) {
-      send(seat,'closed',{message:reason});
-      disconnect(seat);
-    }
+    const survivor=member===room.host ? room.guest : room.host;
+    disconnect(member);
+    if (!survivor) { rooms.delete(room.code); return; }
+    survivor.role='host';
+    survivor.vote=false;
+    Object.assign(room,{host:survivor,guest:null,started:false,arena:null,latest:null,round:room.round+1});
+    announce(room);
   }
 
   function seat(room, role) {
@@ -134,7 +131,7 @@ export function privateRooms(server) {
         if (rooms.size>=MAX_ROOMS) throw new RoomError(503,'All rooms are busy. Try again shortly.');
         let code;
         do { code=Array.from({length:6},()=>ALPHABET[randomInt(ALPHABET.length)]).join(''); } while (rooms.has(code));
-        const room={code,created:Date.now(),started:false,arena:null};
+        const room={code,created:Date.now(),round:0,started:false,arena:null};
         rooms.set(code,room);
         const member=seat(room,'host');
         json(res,201,{...info(room,member),token:member.token,inviteOrigin:inviteOrigin(req)});
@@ -154,13 +151,22 @@ export function privateRooms(server) {
       if (!member) throw new RoomError(404,'Your room is closed.');
       const {room,role}=member;
       if (action==='leave') leave(member,role==='host' ? 'The host left the room.' : 'The opponent left the room.');
-      else if (action==='start') {
-        if (role!=='host') throw new RoomError(403,'Only the host can start the match.');
-        if (room.started || !room.host.stream || !room.guest?.stream) throw new RoomError(409,'Wait for both players to connect.');
+      else if (action==='ready'||action==='cancel') {
+        if (room.started || !room.host.stream || !room.guest?.stream || code!==String(room.round))
+          throw new RoomError(409,'Wait for both players to connect.');
         if (!ARENAS.has(arena)) throw new RoomError(400,'Choose a valid arena.');
-        room.arena=arena;
-        room.started=true;
+        member.vote=action==='ready';
+        if (room.host.vote && room.guest.vote) {
+          room.host.vote=room.guest.vote=false;
+          Object.assign(room,{started:true,arena,round:room.round+1,created:Date.now()});
+        }
         announce(room);
+      } else if (action==='finish') {
+        if (role!=='guest'||code!==String(room.round)) throw new RoomError(403,'Invalid round.');
+        Object.assign(room,{started:false,arena:null,latest:null});
+        announce(room);
+      } else if (action==='look') {
+        if (!room.started && data && typeof data==='object') send(role==='host'?room.guest:room.host,'look',data);
       } else if (action==='input' || action==='frame') {
         const expected=action==='frame' ? 'host' : 'guest';
         if (!room.started || role!==expected) throw new RoomError(403,'This seat cannot send that update.');

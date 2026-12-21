@@ -6,7 +6,7 @@ window.EVO_SUPABASE=Object.freeze({
 
 class CloudRoom extends EventTarget {
   static async request(config,action,body,session) {
-    if (action==='frame'||action==='input') {
+    if (action==='look'||action==='frame'||action==='input') {
       const link=session.link;
       if (!link?.online) throw Error('Offline');
       const status=await link.channel.send({type:'broadcast',event:action,payload:body.data});
@@ -57,10 +57,10 @@ class CloudRoom extends EventTarget {
     const previous=this.channel;
     const channel=this.channel=this.client.channel('evo:'+topic);
     if(previous) this.client.removeChannel(previous);
-    const event=this.session.role==='host'?'input':'frame';
-    channel.on('broadcast',{event},({payload})=>{
+    for(const event of ['look','input','frame']) channel.on('broadcast',{event},({payload})=>{
       if(this.channel===channel && payload && typeof payload==='object') this.emit(event,payload);
-    }).subscribe(status=>{
+    });
+    channel.subscribe(status=>{
       if(this.channel!==channel || this.done) return;
       this.online=status==='SUBSCRIBED';
       if(!this.online) this.onerror?.();
@@ -75,7 +75,7 @@ class CloudRoom extends EventTarget {
       if(room.closed) return this.emit('closed',{message:'Opponent disconnected.'});
       if(room.channel!==this.topic) this.subscribe(room.channel);
       if(this.online) this.onopen?.();
-      if(room.started) delay=4000;
+      if(room.started) delay=2200;
       const state=JSON.stringify(room);
       if(state!==this.last) this.emit('room',room);
       this.last=state;

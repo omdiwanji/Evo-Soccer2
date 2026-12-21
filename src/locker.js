@@ -207,13 +207,17 @@ class EvoLocker {
       Object.assign(previous, JSON.parse(localStorage.getItem(this.storageKey) ?? '{}'));
       if (['#405267','#b8c7d3','#576b9b'].includes(previous.skin)) delete previous.skin;
     } catch { /* Storage can be disabled for direct-file pages. */ }
+    return this.validateLook(previous);
+  }
+
+  validateLook(previous) {
     const defaults = {
       squad: false, primary: '#314a94', secondary: '#79f2ff', pattern: 'solid', number: 7,
       sleeve:'off',compression:'off',leggings:'off',skin:'#c58863',hair:'#16161c',hairStyle:'curtain',hairTip:'off',hairDye:'tips',
       eyes:'#437ed0',eyeShape:'focused',eyeGlow:'auto',boots:'#e9f4f5',bootStyle:'speed',headgear:'off'
     };
     const valid = (name, values) => values.includes(previous[name]) ? previous[name] : defaults[name];
-    const hex = (name) => /^#[0-9a-f]{6}$/i.test(previous[name] ?? '') ? previous[name].toLowerCase() : defaults[name];
+    const hex = (name) => /^#[0-9a-f]{6}$/i.test(typeof previous[name]==='string'?previous[name]:'') ? previous[name].toLowerCase() : defaults[name];
     return {
       squad: previous.squad === true, primary: hex('primary'), secondary: hex('secondary'),
       pattern: valid('pattern', ['solid', 'stripes', 'panels', 'retro', 'fade', 'sash']),

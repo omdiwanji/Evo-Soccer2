@@ -16,6 +16,7 @@
 
       <section id="lobby" class="lobby lobby-home">
         <header class="lobby-topbar">
+          <button id="room-leave" class="evo-button" hidden>← LEAVE</button>
           <a class="lobby-title" href="#" aria-label="Evo Soccer lobby">EVO<span> SOCCER</span></a>
           <nav class="nav-tabs lobby-nav" aria-label="Main navigation">
             <button class="nav-tab active" data-tab="play">PLAY</button>
@@ -26,6 +27,7 @@
           <div class="lobby-wallet" aria-label="Coin balance"><span data-icon="coin"></span><b id="coin-value">0</b></div>
         </header>
 
+        <div id="room-tags" hidden><span></span><span></span></div>
         <aside class="profile-summary" aria-label="Local player profile">
           <p>LOCAL PROFILE</p><h1>NovaStriker</h1>
           <div><span class="evo-rank-badge" data-rank-badge></span><b id="rank-points">0 RP</b></div>
@@ -35,6 +37,12 @@
 
         <section class="lobby-action-area">
           <div id="play-panel" class="tab-panel active">
+            <div id="private-waiting" hidden>
+              <button id="private-copy" class="secondary-action">ROOM <strong id="private-room-code"></strong> · COPY LINK</button>
+              <input id="private-share" readonly hidden aria-label="Invite link">
+              <button id="private-start" class="play-button" disabled><span>READY UP</span></button>
+              <small id="room-note" role="status"></small>
+            </div>
             <div id="mode-picker" class="mode-picker">
               <button type="button" id="mode-toggle" aria-controls="mode-options" aria-expanded="false">
                 <span>Modes</span><b id="mode-current">Practice</b><i aria-hidden="true"></i>
@@ -242,11 +250,6 @@
           <button id="private-create" type="button" class="evo-button primary">Create room</button>
           <div class="private-join"><label for="private-code">Room code</label><input id="private-code" maxlength="6" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="6 characters"><button class="evo-button" type="submit">Join room</button></div>
         </form>
-        <div id="private-waiting" hidden>
-          <p>Room code <strong id="private-room-code"></strong></p>
-          <div class="private-join"><label for="private-share">Invite link</label><input id="private-share" readonly><button type="button" class="evo-button" id="private-copy">Copy link</button></div>
-          <button id="private-start" class="evo-button primary" type="button" disabled>Start match</button>
-        </div>
         <p id="private-status" role="status"></p>
       </dialog>
       <section id="pause-screen" class="end-screen" hidden><div class="end-card glass"><h2 id="pause-heading">PAUSED</h2><button type="button" id="resume-match" class="play-button">RESUME</button><button type="button" id="leave-match" class="secondary-action">Leave match</button></div></section>
