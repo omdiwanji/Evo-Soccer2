@@ -220,3 +220,6 @@ button:active { translate:0 1px; }
 #room-tags span:has(button) b { margin-right:28px }
 #room-tags .name-edit { position:absolute; right:2px; top:1px; width:24px; height:24px; font-size:17px }
 #end-screen th { overflow-wrap:anywhere; white-space:normal }
+.profile-summary .about-evo { pointer-events:auto; color:white; background:#0b0d12eb; padding:10px; max-height:35vh; overflow:auto }
+.about-evo summary { cursor:pointer; font:bold 13px Arial,sans-serif; color:#8ad8ff }
+.profile-summary .about-evo p { margin:10px 0 0; color:white; font:13px/1.4 Arial,sans-serif }

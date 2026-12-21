@@ -1,5 +1,10 @@
 {
   "framework": null,
-  "buildCommand": "mkdir -p dist && cp -R index.html src dist/",
+  "buildCommand": "mkdir -p dist && cp -R index.html src public/. dist/",
+  "headers": [{
+    "source": "/",
+    "has": [{"type":"query","key":"room"}],
+    "headers": [{"key":"X-Robots-Tag","value":"noindex"}]
+  }],
   "outputDirectory": "dist"
 }

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { privateRooms } from './private-rooms.mjs';
 
 const root = fileURLToPath(new URL('.',import.meta.url));
-const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
+const contentTypes = { '.svg':'image/svg+xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 
 const server=http.createServer(async (request, response) => {
   let url, requestPath;
@@ -16,10 +16,10 @@ const server=http.createServer(async (request, response) => {
   } catch { response.writeHead(400).end('Bad request'); return; }
   if (url.pathname.startsWith('/api/private')) return rooms(request,response,url);
   if (!['GET','HEAD'].includes(request.method)) { response.writeHead(405).end(); return; }
-  const relativePath = requestPath === '/' ? '/index.html' : requestPath;
+  const relativePath = requestPath === '/' ? '/index.html' : requestPath==='/icon.svg' ? '/public/icon.svg' : requestPath;
   const filePath = resolve(root, `.${relativePath}`);
   const asset=relative(root,filePath).replaceAll('\\','/');
-  if (asset!=='index.html' && !asset.startsWith('src/')) { response.writeHead(404).end('Not found'); return; }
+  if (asset!=='index.html' && asset!=='public/icon.svg' && !asset.startsWith('src/')) { response.writeHead(404).end('Not found'); return; }
   try {
     const meta=await stat(filePath);
     if (!meta.isFile()) { response.writeHead(404).end('Not found'); return; }

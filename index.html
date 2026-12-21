@@ -4,7 +4,29 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#071222" />
-    <title>EVO SOCCER</title>
+    <title>EVO Soccer – Free 3D Soccer Game | Play 1v1 Online</title>
+    <meta name="description" content="Play EVO Soccer free in your browser. Challenge a friend in a private 1v1 match, face the AI, or practice volleys and wall rebounds. No download required.">
+    <link rel="canonical" href="https://evo-soccer.vercel.app/">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="EVO Soccer">
+    <meta property="og:url" content="https://evo-soccer.vercel.app/">
+    <meta property="og:title" content="EVO Soccer – Play 1v1 Online">
+    <meta property="og:description" content="Play free 3D arcade soccer in your browser. Take on the AI or invite a friend for a 90-second match.">
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {"@type":"WebSite","name":"EVO Soccer","url":"https://evo-soccer.vercel.app/"},
+          {
+            "@type":"VideoGame","name":"EVO Soccer","url":"https://evo-soccer.vercel.app/",
+            "description":"Free 3D arcade soccer with private online 1v1 matches, AI opponents and untimed practice.",
+            "gamePlatform":"Web browser","genre":"Sports","isAccessibleForFree":true,
+            "playMode":["https://schema.org/SinglePlayer","https://schema.org/MultiPlayer"]
+          }
+        ]
+      }
+    </script>
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="stylesheet" href="./src/locker.css" />
     <link rel="stylesheet" href="./src/sports-ui.css" />
@@ -35,6 +57,12 @@
           </header>
           <div><span class="evo-rank-badge" data-rank-badge></span><b id="rank-points">0 RP</b></div>
           <div><span>Experience</span><b id="profile-xp">0 XP</b></div>
+          <details class="about-evo">
+            <summary>About EVO Soccer</summary>
+            <p>Play free 3D arcade soccer in your browser. Choose Modes to face the AI or play a 90-second 1v1 against a friend.</p>
+            <p>For online play, choose Private Match, open Rooms and share your room code. Both players press Ready Up to kick off.</p>
+            <p>Try Practice to learn dribbling, wall rebounds and bicycle kicks without a timer.</p>
+          </details>
         </aside>
         <div id="lobby-notice" class="lobby-notice" aria-live="polite"></div>
 
