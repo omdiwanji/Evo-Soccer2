@@ -34,6 +34,7 @@ class PrivateInput {
 class PrivateMatch {
   constructor(game) {
     this.game=game;
+    this.cloud=location.protocol==='https:' && window.EVO_SUPABASE;
     this.dialog=document.getElementById('private-match');
     const find=id=>this.dialog.querySelector('#private-'+id);
     this.entry=find('entry'); this.waiting=find('waiting'); this.status=find('status');
@@ -69,6 +70,7 @@ class PrivateMatch {
   }
 
   async send(action,body={},session=this.session) {
+    if(this.cloud) return CloudRoom.request(this.cloud,action,body,session);
     const response=await fetch('/api/private',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token:session?.token,...body})
     });
@@ -103,7 +105,7 @@ class PrivateMatch {
   }
 
   connect(session) {
-    const stream=new EventSource(`/api/private/events?token=${encodeURIComponent(session.token)}`);
+    const stream=this.cloud ? new CloudRoom(session,this.cloud) : new EventSource(`/api/private/events?token=${encodeURIComponent(session.token)}`);
     this.stream=stream;
     const listen=(type,handle)=>stream.addEventListener(type,event=>{
       if (this.session===session) handle(JSON.parse(event.data));
