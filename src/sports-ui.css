@@ -207,3 +207,16 @@ button:active { translate:0 1px; }
  #lobby.in-room .lobby-action-area {bottom:8px}
 }
 #private-copy { display:flex; align-items:center; justify-content:center; gap:6px; min-height:40px }
+
+.name-row { display:flex; align-items:center; gap:6px; pointer-events:auto; margin:5px 0 12px }
+.profile-summary #display-name { text-transform:none; font-size:clamp(18px,2.5vw,32px); overflow-wrap:anywhere; margin:0; min-width:0 }
+.name-edit { background:#121a2f; color:#fff; border:1px solid #1e90ff; border-radius:4px; width:34px; height:34px; flex:none; font-size:21px; pointer-events:auto; cursor:pointer }
+.name-edit:hover,.name-edit:focus-visible { background:#00a8ff; color:#0b0d12 }
+#name-editor input { background:#121a2f; color:white; border:1px solid #00a8ff; padding:12px; font:600 18px Arial; width:100%; min-width:0 }
+#name-editor small { color:#bdcce1; line-height:1.5 }
+#name-editor footer { display:flex; gap:8px; justify-content:flex-end }
+#room-tags span { position:relative; padding:5px 2px }
+#room-tags b { display:block; font-size:14px; margin:0 4px 3px; overflow:hidden; text-overflow:ellipsis }
+#room-tags span:has(button) b { margin-right:28px }
+#room-tags .name-edit { position:absolute; right:2px; top:1px; width:24px; height:24px; font-size:17px }
+#end-screen th { overflow-wrap:anywhere; white-space:normal }

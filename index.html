@@ -29,7 +29,10 @@
 
         <div id="room-tags" hidden><span></span><span></span></div>
         <aside class="profile-summary" aria-label="Local player profile">
-          <p>LOCAL PROFILE</p><h1>NovaStriker</h1>
+          <p>LOCAL PROFILE</p>
+          <header class="name-row"><h1 id="display-name">NovaStriker</h1>
+            <button class="name-edit" aria-label="Edit display name" title="Edit display name">✎</button>
+          </header>
           <div><span class="evo-rank-badge" data-rank-badge></span><b id="rank-points">0 RP</b></div>
           <div><span>Experience</span><b id="profile-xp">0 XP</b></div>
         </aside>
@@ -244,6 +247,15 @@
         <button id="exit-button" class="exit-button">ESC <span>PAUSE</span></button>
       </section>
 
+      <dialog id="name-editor" class="private-match" aria-labelledby="name-title">
+        <form>
+          <h2 id="name-title">Display name</h2>
+          <input aria-label="Display name" autocomplete="off" spellcheck="false" required aria-describedby="name-help">
+          <small id="name-help">3–16 characters. Visible to other players. Saved in this browser.</small>
+          <footer><button type="button" class="evo-button">Cancel</button>
+            <button type="submit" class="evo-button primary">Save</button></footer>
+        </form>
+      </dialog>
       <dialog id="private-match" class="private-match" aria-labelledby="private-heading">
         <header><div><h2 id="private-heading">Private match</h2><p>1v1 · 90 seconds</p></div><button id="private-close" type="button" class="evo-button">Back</button></header>
         <form id="private-entry">
@@ -309,6 +321,7 @@
     <script src="./src/lobby-locker-room.js"></script>
     <script src="./src/locker.js"></script>
     <script src="./src/cloud-room.js"></script>
+    <script src="./src/display-name.js"></script>
     <script src="./src/private-match.js"></script>
     <script src="./src/main.js"></script>
   </body>

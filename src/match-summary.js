@@ -92,7 +92,7 @@ class MatchSummary {
       const node = document.createElement(tag); node.textContent = value; return node;
     };
     this.columns.replaceChildren(cell('th','Player stats'),...players.map(p=>{
-      const heading = cell('th',p===game.player ? 'You' : p.name); heading.scope='col'; heading.dataset.team=p.team; return heading;
+      const heading = cell('th',p.name+(p===game.player?' (You)':'')); heading.scope='col'; heading.dataset.team=p.team; return heading;
     }));
     this.body.replaceChildren(...MATCH_STATS.map(([key,label])=>{
       const row = cell('tr',''); const heading=cell('th',label); heading.scope='row';

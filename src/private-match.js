@@ -126,6 +126,11 @@ class PrivateMatch {
     listen('room',room=>this.updateRoom(room));
     listen('look',data=>{
       if (this.started || !this.room?.paired || data.round!==this.room.round || !data.look) return;
+      const name=DisplayName.clean(data.name)||'NovaStriker';
+      if (name!==this.remoteName) {
+        this.remoteName=name;
+        this.renderRoom();
+      }
       const key=JSON.stringify(data.look);
       if (this.lookKey===key) return;
       const look=this.game.locker.validateLook(data.look);
@@ -161,7 +166,7 @@ class PrivateMatch {
     this.session.role=room.role;
     this.room=room;
     if (!room.paired || changedSeat) {
-      this.remoteLook=this.lookKey=null;
+      this.remoteName=this.remoteLook=this.lookKey=null;
       this.note.textContent=changedSeat?'You are now the host.':'';
     }
     if (!room.started) {
@@ -200,7 +205,11 @@ class PrivateMatch {
     [...this.tags.children].forEach((tag,i)=>{
       const ready=i?room.guestVote:room.hostVote;
       tag.classList.toggle('ready',!!ready);
-      tag.textContent=(i?'GUEST':'HOST')+((i?this.guest:this.host)?' · YOU':'')+(ready?'  ✓ READY':'  · NOT READY');
+      const mine=i?this.guest:this.host;
+      const label=document.createElement('b');
+      label.textContent=mine?g.identity.value:this.remoteName??'Connecting…';
+      tag.replaceChildren(label,(i?'GUEST':'HOST')+(mine?' · YOU':'')+(ready?'  ✓ READY':'  · NOT READY'));
+      if(mine) tag.append(g.identity.roomEdit);
     });
   }
 
@@ -219,6 +228,7 @@ class PrivateMatch {
   }
 
   release() {
+    this.remoteName=null;
     if (this.offlineVisual) {
       this.swapVisual(this.offlineVisual);
       this.offlineVisual=null;
@@ -246,6 +256,7 @@ class PrivateMatch {
   }
 
   begin(arena) {
+    this.game.identity.dialog.close();
     const g=this.game;
     this.started=true;
     this.game.lobbyCamera.pair=false;
@@ -315,7 +326,7 @@ class PrivateMatch {
       this.nextPulse=.55;
       const round=this.room.round;
       if (!this.started && this.room.paired) {
-        this.send('look',{data:{round,look:this.game.locker.appearance()}}).catch(()=>{});
+        this.send('look',{data:{round,name:this.game.identity.value,look:this.game.locker.appearance()}}).catch(()=>{});
       } else if (this.started && this.guest && this.sentFinish) {
         this.send('finish',{code:String(round)}).catch(()=>{});
       } else if (this.finalFrame) this.relay('frame',this.finalFrame,this.session);
@@ -406,7 +417,7 @@ class PrivateMatch {
       g.cosmetics.goal(origin,explosion,g.arena);
       g.arena.cueGoal(g.arena.lighting.cue(explosion,team,origin),g.renderer);
       g.ui.goalTitle.textContent=state.stage==='replay' ? 'GOAL REPLAY' : `${team.toUpperCase()} GOAL`;
-      g.ui.goalScorer.textContent=team==='red' ? 'Nexus' : 'NovaStriker';
+      g.ui.goalScorer.textContent=g.duelPlayers[team==='red'?1:0].name;
       g.ui.goalSpeed.textContent=speed ? `${Math.round(speed*3.6)} KM/H` : '';
       g.ui.goalExtra.hidden=false;
       g.ui.hud.classList.add('is-cinematic');

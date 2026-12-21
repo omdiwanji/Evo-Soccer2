@@ -65,12 +65,25 @@ class Player {
     ctx.fillStyle = `#${new THREE.Color(color).getHexString()}`;
     ctx.fillRect(19, 23, 5, 25);
     ctx.fillStyle = 'white';
-    ctx.fillText(text, 137, 37);
+    ctx.fillText(text, 133, 37, 206);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
     sprite.scale.set(1.45, .41, 1);
     return sprite;
+  }
+
+  setName(name) {
+    if (this.name===name) return;
+    this.name=name;
+    const old=this.label;
+    this.label=this.createLabel(name,this.team==='red'?0xef4c5a:0x38a8ff);
+    this.label.position.copy(old.position);
+    this.label.visible=old.visible;
+    this.group.remove(old);
+    old.material.map.dispose();
+    old.material.dispose();
+    this.group.add(this.label);
   }
 
   get stamina() { return this.movement.stamina; }
@@ -666,6 +679,7 @@ class Game {
     this.settings = new EvoSettings(document.getElementById('settings-panel'), this.input,
       options => this.applySettings(options), () => this.selectTab(this.beforeSettings ?? 'play'),this.rewards.preview);
     this.privateMatch=new PrivateMatch(this);
+    this.identity=new DisplayName(this);
     this.bindUI(); this.resize(); addEventListener('resize', () => this.resize());
     this.showLobby(); requestAnimationFrame((time) => this.loop(time));
     const invite=new URLSearchParams(location.search).get('room')?.toUpperCase();
@@ -891,6 +905,7 @@ class Game {
     this.liveActors = active;
     this.stats = new MatchStats(active);
     this.player=this.mode==='private' && this.privateMatch.guest ? this.duelPlayers[1] : this.duelPlayers[0];
+    this.identity.assign(this.player,this.mode==='private'?this.privateMatch.remoteName:'Nexus');
     this.dribbleRoutes = new Map(active.map(actor=>[actor,actor===this.player ? this.egoFlow : new EgoFlow()]));
     this.ball.stats = this.stats;
     for (const actor of this.actors) actor.group.visible = active.includes(actor);
@@ -919,6 +934,7 @@ class Game {
     this.playing = false;
     if (!keepRoom) this.privateMatch.close();
     this.player=this.duelPlayers[0];
+    this.identity.assign(this.player,'Nexus');
     this.goalPause = 0;
     this.postGoal.reset();
     this.arena.resetGoal();

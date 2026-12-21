@@ -1357,3 +1357,12 @@ test('the keeper reads a curved high shot and parries it from a standing pose',(
   assert.equal(stats.keeperSaves.red,1);
   assert.equal(ball.releasedBy,keeper);
 });
+
+test('display names validate local saves and untrusted peer names identically',()=>{
+  const fs=require('node:fs');
+  const clean=require('node:vm').runInNewContext(fs.readFileSync('src/display-name.js','utf8')+'\nDisplayName.clean');
+  assert.equal(clean('  Fast    Feet  '),'Fast Feet');
+  assert.equal(clean('Kai'),'Kai');
+  assert.equal(clean('a'.repeat(16)),'a'.repeat(16));
+  for(const bad of [null,{},'ab','a'.repeat(17),'   ','a\u202ebc']) assert.equal(clean(bad),'');
+});
