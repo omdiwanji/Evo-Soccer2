@@ -222,7 +222,7 @@ class Arena {
     this.scene.background=this.skyColor=new THREE.Color(c.sky);
     this.scene.fog=this.arenaFog=new THREE.Fog(c.fog,c.fogNear,c.fogFar);
     const { halfWidth: w, halfLength: l } = this;
-    const Venue={neon:NeonRooftop,ocean:OceanCargoShip,moss:JungleCanopy}[theme];
+    const Venue={neon:NeonRooftop,ocean:OceanCargoShip,moss:JungleCanopy,favela:InfernoCaldera}[theme];
     this.openAir=Boolean(Venue);
     if (!this.openAir) addMesh(g, new THREE.PlaneGeometry(120, 120), mat(c.wall, .96), [0, -.045, 0], [-Math.PI / 2, 0, 0], false);
     const turf = new THREE.Mesh(new THREE.PlaneGeometry(w*2,l*2,104,184),this.environment.turf());
@@ -348,7 +348,12 @@ class Arena {
             float ribbon=exp(-14.*abs(ray.y-.32-.06*sin(ray.x*5.+ray.z*4.+time*.12)));
             color+=ribbon*cover*(style==0 ? vec3(.018,.05,.145) : vec3(.03,.15,.217));
           }
-          if(style==2) color+=vec3(.12,.033,.008)*cover*(1.-height);
+          if(style==2) {
+            vec2 plume=ray.xz/max(.18,ray.y)*3.+vec2(time*.025,-time*.041);
+            float ash=cloudNoise(plume)*.57+cloudNoise(plume*2.9)*.29+cloudNoise(plume*8.)*.14;
+            color=mix(color,vec3(.051,.026,.044),smoothstep(.24,.75,ash)*.86);
+            color+=vec3(.26,.056,.009)*cover*(1.-height*.72);
+          }
           float distanceToDisc=1.-max(0.,dot(ray,disk));
           float halo=exp(-distanceToDisc*(style==0 ? 108. : 37.));
           float disc=1.-smoothstep(.00036,.00092,distanceToDisc);

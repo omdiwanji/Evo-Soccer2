@@ -126,7 +126,7 @@ class ArenaEnvironment {
   }
 
   build() {
-    const builders = {pro:'championship',favela:'forge',ice:'glacier'};
+    const builders = {pro:'championship',ice:'glacier'};
     if (Object.hasOwn(builders,this.theme)) {
       this[builders[this.theme]]();
       this.horizon();

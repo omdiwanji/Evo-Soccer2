@@ -8,7 +8,7 @@ const ARENA_STYLE = {
   pro:{name:'Pro Stadium',arena:'Pro Stadium',sky:0x172239,horizon:0x3a4864,fog:0x28354b,fogNear:52,fogFar:105,
     turf:0x397849,turf2:0x2e6943,turfRoughness:.96,rim:0xe0ebff,glow:0xaed5ff,wall:0x253855,stone:0x778ca4,
     fill:[0xc9e3ff,0x4e6571,1.12],key:[0xfffbf3,1.48,-8,29,10],exposure:1.00,emissive:.96,line:0xf3f8ff,ball:0xf2f8ff,crate:[0x162445,0xe0edff,0x91b7fb],motif:'steel'},
-  favela:{name:'Inferno Forge',arena:'Inferno Forge',sky:0x211827,horizon:0x923d31,fog:0x67372e,fogNear:36,fogFar:91,
+  favela:{name:'Inferno Caldera',arena:'Inferno Caldera',sky:0xf47644,horizon:0x923d31,fog:0x813529,fogNear:27,fogFar:85,
     turf:0x3b3835,turf2:0x333232,turfRoughness:.94,rim:0xffb074,glow:0xff813d,wall:0x392d33,stone:0xa96857,
     fill:[0xe5d8ee,0x58323a,.99],key:[0xffe1bc,1.45,-22,19,9],exposure:1.00,emissive:1.2,line:0xfff5e6,ball:0xffead3,crate:[0x332340,0xffa468,0xffdba6],motif:'sun'},
   ice:{name:'Glacier',arena:'Glacier Dome',sky:0x214a78,horizon:0xa1cbe7,fog:0x6b9bbd,fogNear:42,fogFar:104,

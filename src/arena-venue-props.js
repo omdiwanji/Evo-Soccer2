@@ -1,7 +1,7 @@
 const VENUE_WAYFINDING = {
   neon: ['Sky Court', 'Roof access', 0x59b6ff, 'tower'],
   ocean: ['Evo Carrier', 'Crew deck', 0x9de8ff, 'wake'],
-  favela: ['Inferno Forge', 'Furnace service', 0xf6a66d, 'forge'],
+  favela: ['Inferno Caldera', 'Thermal vent', 0xf6a66d, 'forge'],
   ice: ['Glacier Dome', 'Observation deck', 0xbcecff, 'summit'],
   pro: ['Evo Stratum', 'Match operations', 0x91ceff, 'stratum'],
   moss: ['Jungle Canopy', 'Canopy access', 0xb3e2a0, 'leaf']

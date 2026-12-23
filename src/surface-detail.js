@@ -19,7 +19,7 @@ class ArenaSurfaces {
     const data=new Uint8Array(size*size*4),base=new Uint8Array(data.length);
     const [label,tint]={
       pro:['STRATUM',0x506445],neon:['NIGHT',0x273745],moss:['CANOPY',0x795836],
-      favela:['FORGE',0x503c34],ice:['GLACIER',0x92adbb],ocean:['PACIFIC',0x617758]
+      favela:['CALDERA',0x503c34],ice:['GLACIER',0x92adbb],ocean:['PACIFIC',0x617758]
     }[theme];
     const color=new T.Color(tint);
     for(let y=0,i=0;y<size;y++) for(let x=0;x<size;x++,i+=4) {
