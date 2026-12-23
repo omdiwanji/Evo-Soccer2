@@ -251,6 +251,7 @@ class PostGoalSequence {
     this.stage = 'celebration';
     this.age = 0;
     this.emoting = false;
+    this.heatHit = false;
     this.labels = game.activePlayers().map(({label})=>[label,label.visible]);
     for (const [label] of this.labels) label.visible = false;
     this.startPosition = scorer?.position.clone();
@@ -402,16 +403,25 @@ class PostGoalSequence {
         }
       }
     }
+    if (this.pose===8 && this.emoting && this.rival && !this.heatHit && this.accent.age+dt>=HEAT_CHECK.impact) {
+      this.heatHit=true;
+      this.rival.visual.knockDown(1);
+      this.impact.start(this.rival.position,0xff8238);
+    }
     for (const actor of game.activePlayers()) {
-      actor.visual.animate(dt,actor === scorer ? speed : 0,actor === scorer ? clamp(turn,-1,1) : 0,0,1,0,actor === scorer ? stride : undefined);
+      const motion=actor===scorer ? stride : actor===this.rival && this.heatHit ? {holdFall:true} : undefined;
+      actor.visual.animate(dt,actor === scorer ? speed : 0,actor === scorer ? clamp(turn,-1,1) : 0,0,1,0,motion);
     }
     game.keeperSystem.animate(dt);
-    if (scorer && this.emoting) this.accent.step(dt,scorer.position,scorer.facing,scorer.visual.group.position.z,scorer.visual);
+    if (scorer && this.emoting) this.accent.step(dt,scorer.position,scorer.facing,scorer.visual.group.position.z,scorer.visual,this.rival?.position);
     if (!scorer) {
       this.view.set(origin.x+5,3.3,origin.z-Math.sign(origin.z||1)*5);
       this.target.copy(origin).setY(1.1);
     } else if (this.rival && this.emoting && this.pose===8) {
       heatCameraShot(scorer.position,this.rival.position,this.view,this.target);
+      const drop=smoothstep(this.accent.age,HEAT_CHECK.impact,HEAT_CHECK.impact+.38);
+      this.target.y-=drop*.23;
+      this.view.lerp(this.target,-.16*drop);
     } else if (this.rival && this.emoting) {
       egoistCameraShot(scorer.position,this.rival.position,this.view,this.target);
     } else {

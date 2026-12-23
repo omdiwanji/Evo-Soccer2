@@ -1,3 +1,5 @@
+const HEAT_CHECK = Object.freeze({ release:.84, impact:1.04 });
+
 // Columns: time, foot reach, sweep, lift, toe pitch, hips up, spine pitch, arm balance,
 // support-foot reach, slide height blend. Distances are offsets from the running pose.
 function actionClip(duration, contact, keys) {
@@ -412,15 +414,18 @@ class AthleticAnimator {
 
   heatCheckArm(arm,left,age,alpha) {
     const {lerp,smoothstep}=window.THREE.MathUtils;
-    // Draw both hands in, then extend the index finger along the opponent line.
-    const reach=smoothstep(age,.16,.48);
-    const aim=left ? this.armReach.set(lerp(.32,.63,reach),lerp(.31,.46,reach),lerp(.22,.116,reach)) :
-      this.armReach.set(-.185,.415+.018*reach,.173);
-    this.reachArm(arm,aim,this.armElbow.set(left ? .52 : -1,-1,.12),alpha);
+    const reach=smoothstep(age,.06,.43);
+    const draw=smoothstep(age,.18,.69);
+    const loose=smoothstep(age,HEAT_CHECK.release,HEAT_CHECK.release+.105);
+    const settle=smoothstep(age,1.04,1.45);
+    const aim=left ? this.armReach.set(lerp(.32,.63,reach),lerp(.31,.46,reach)+.046*(loose-settle),lerp(.22,.116,reach)) :
+      this.armReach.set(.068-.184*draw-.19*loose,.34+.226*draw-.13*settle,.19-.061*draw+.04*loose);
+    this.reachArm(arm,aim,this.armElbow.set(left ? .52 : -1,left ? -1 : -.85+draw,.12),alpha);
     const up=left ? this.palmY.set(-.95,-.10,-.31) : this.palmY.set(-.72,-.69,.08);
     this.turnPalm(arm,up.normalize(),1,alpha);
     for(const [i,finger] of arm.userData.fingers.entries()) {
-      finger.rotation.x=lerp(finger.rotation.x,left && i===0 ? .26 : left ? -1.78 : -.56,alpha);
+      const curl=left ? (i===0 ? lerp(-1.32,.26,loose) : -1.65) : lerp(-1.14,-.13,loose);
+      finger.rotation.x=lerp(finger.rotation.x,curl,alpha);
     }
   }
 
@@ -593,6 +598,7 @@ class AthleticAnimator {
     this.celebrationWeight = smooth(this.celebrationWeight,this.celebrating ? 1 : 0,13);
     const age = this.celebrationDuration-this.celebrating;
     const heat=stomp*smoothstep(age,.045,.42);
+    const recoilBow=heat*smoothstep(age,HEAT_CHECK.release,.95)*(1-smoothstep(age,.95,1.32));
     const canopy = kind===CANOPY_SALUTE.pose;
     const {takeoff,landing} = CANOPY_SALUTE;
     const flight = canopy ? clamp((age-takeoff)/(landing-takeoff),0,1) : 0;
@@ -611,7 +617,7 @@ class AthleticAnimator {
       +pose.spine+this.torsoBreath+point*.30+knees*.32+brace*.47-recoil*.38+shiver+.28*crouch+.12*absorb-.18*lift;
     this.rotation(v.body,lerp(forwardLean,-.14,kneeSlide),
       -.189*cycleTurn*this.run*(1-kneeSlide)+pose.twist+(kind===1 ? gesture*.13 : 0)+kneeSlide*.075-heat*1.22,
-      -.195*this.bank-pose.shoulder*.245+raisedArm*.17+recoil*.18+shiver*.82+kneeSlide*.032+heat*.34,alpha);
+      -.195*this.bank-pose.shoulder*.245+raisedArm*.17+recoil*.18+shiver*.82+kneeSlide*.032+heat*.24+recoilBow*.14,alpha);
     this.rotation(v.head, -.48*(pace*.16+pose.spine)+this.stance*.03+point*.18+knees*.13+brace*.36-recoil*.24-cold*.105-kneeSlide*.10,
       -.44*pose.twist+.08*this.bank-cold*.044-kneeSlide*.10+heat*1.07, .14*this.bank+pose.shoulder*.095+cold*.069-kneeSlide*.066-heat*.12, alpha);
     this.invPelvis.copy(v.hips.quaternion).invert();
@@ -619,7 +625,8 @@ class AthleticAnimator {
     const slideDistance = kind === 5 ? tidalSlideTravel(age,this.celebrationDuration)*this.slideReach : 0;
     const flip = kind === 7 ? smoothstep(age,.19,.92)*Math.PI*2 : 0;
     const spin = this.celebrationWeight && age < 1 ? flip : 0;
-    this.downAge = this.downAge < 0 ? -1 : this.downAge+dt;
+    // A cinematic fall holds through the cut and never alters tackle stun timers.
+    this.downAge = this.downAge < 0 ? -1 : context.holdFall ? Math.min(.85,this.downAge+dt*.52) : this.downAge+dt;
     const down = this.downAge < 0 ? 0 : smoothstep(this.downAge,0,.14)*(1-smoothstep(this.downAge,1,1.27));
     const fallBrace = smoothstep(this.downAge,.02,.12)*(1-smoothstep(this.downAge,.18,.37));
     const getUpBrace = smoothstep(this.downAge,.94,1.08)*(1-smoothstep(this.downAge,1.09,1.22));
@@ -636,7 +643,8 @@ class AthleticAnimator {
     v.group.quaternion.slerp(this.rootRotation,canopy ? 1 : rootAlpha);
     const hop = (kind===3 ? emote*.26 : kind===2 ? emote*.15 : 0)*Math.max(0,Math.sin(age*7.7));
     const coldHop=coldSettle*.12*Math.sin(Math.PI*smoothstep(age,0,.40));
-    this.rootPoint.set(0,down*.32+rise+(.76*(1-Math.cos(spin))+.76*Math.sin(spin*.5))+aerialLift+Math.abs(scissor)*.32+hop+coldHop+.53*lift,
+    const fallHeight=context.holdFall ? .245 : .32;
+    this.rootPoint.set(0,down*fallHeight+rise+(.76*(1-Math.cos(spin))+.76*Math.sin(spin*.5))+aerialLift+Math.abs(scissor)*.32+hop+coldHop+.53*lift,
       .76*Math.sin(spin)+slideDistance+(canopy ? .42*smoothstep(flight,0,1) : 0));
     v.group.position.lerp(this.rootPoint,rootAlpha);
     if (canopy) v.group.position.y=this.rootPoint.y;
@@ -731,8 +739,9 @@ class AthleticAnimator {
           canopy ? .52+raisedArm*(left ? -.17 : -.36) : .99);
       const celebrationX = kind === 3 || kind === 7 || (kind === 4 && left) ? -1.24 :
         canopy ? .16+.69*crouch-raisedArm*(left ? .76 : 2.62) : -.39;
-      this.rotation(arm,lerp(shoulderX,this.pointDown ? left ? -.83 : .42 : celebrationX,this.celebrationWeight),
-        -.075*this.bank*foot.side,lerp(shoulderZ+down*.63*foot.side,this.pointDown ? foot.side*(left ? .13 : .45) : celebrationZ,this.celebrationWeight),alpha);
+      const tuck=context.holdFall ? down : 0;
+      this.rotation(arm,lerp(shoulderX-tuck*1.18,this.pointDown ? left ? -.83 : .42 : celebrationX,this.celebrationWeight),
+        -.075*this.bank*foot.side,lerp(shoulderZ+(down*.63-tuck*.81)*foot.side,this.pointDown ? foot.side*(left ? .13 : .45) : celebrationZ,this.celebrationWeight),alpha);
       this.rotation(arm.userData.elbow,lerp(.17+(pace*.74+.18*cycle)*this.run+.32*this.stance+Math.abs(pose.shoulder)*.29+knees*.51+recoil*.36+braceArm*.49,
         kind === 4 && left ? .13 : canopy ? .15+raisedArm*(left ? .91 : .54) : .65,this.celebrationWeight),0,0,alpha);
       this.rotation(arm.userData.wrist,-.06+cycle*.19*this.run-pose.shoulder*.11,

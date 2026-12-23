@@ -435,7 +435,8 @@ class PrivateMatch {
       ball:[...ball.position.toArray(),...ball.mesh.quaternion.toArray(),...ball.velocity.toArray(),ball.spinY,ball.reboundTime].map(round),
       drive,
       stage, goal:event && [event.origin.toArray(),event.explosion,event.scorer?.team,event.strike?.speed,
-        stage==='celebration' && g.postGoal.emoting && [5,6].includes(g.postGoal.pose) ? g.postGoal.pose : null],
+        stage==='celebration' && g.postGoal.emoting && [5,6,8].includes(g.postGoal.pose) ? g.postGoal.pose : null,
+        round(g.postGoal.accent.age??0),this.players.indexOf(g.postGoal.rival)],
       camera:stage && [...g.cameraThree.position.toArray(),...g.cameraThree.quaternion.toArray(),g.cameraThree.fov],
       contacts:this.contacts.splice(0),finished,
       stats:this.stats() };
@@ -452,14 +453,15 @@ class PrivateMatch {
     this.age=0;
     const g=this.game;
     const pose=state.stage==='celebration' ? state.goal?.[4] : null;
-    if ((pose===5 || pose===6) && !this.remoteCelebration) {
+    if ((pose===5 || pose===6 || pose===8) && !this.remoteCelebration) {
       this.remoteCelebration=this.players[state.scorer];
       if (this.remoteCelebration) {
         this.remoteCelebration.visual.flow.reset();
-        g.postGoal.accent.start(pose,pose===5 ? 0x42cef0 : 0xc3f2ff,pose===5 ? CELEBRATION_TIME-TIDAL_RUN_UP : undefined);
+        g.postGoal.accent.start(pose,pose===5 ? 0x42cef0 : 0xc3f2ff,pose===5 ? CELEBRATION_TIME-TIDAL_RUN_UP : pose===8 ? CELEBRATION_TIME : undefined);
       }
     } else if (!pose && this.remoteCelebration) {
       g.postGoal.accent.clear();
+      g.postGoal.impact.clear();
       this.remoteCelebration=null;
     }
     g.audio.setLive(!state.kickoff && !state.stage && !state.finished);
@@ -507,7 +509,14 @@ class PrivateMatch {
     });
     if (this.remoteCelebration) {
       const {position,facing,visual}=this.remoteCelebration;
-      g.postGoal.accent.step(dt,position,facing,visual.group.position.z,visual);
+      const {accent,impact}=g.postGoal;
+      if (accent.pose===8) {
+        const age=lerp(a.goal?.[5]??0,b.goal[5],t);
+        const rival=this.players[b.goal[6]];
+        if(rival && accent.age<HEAT_CHECK.impact && age>=HEAT_CHECK.impact) impact.start(rival.position,0xff8238);
+        impact.update(dt);
+        accent.step(Math.max(0,age-accent.age),position,facing,visual.group.position.z,visual,rival?.position);
+      } else accent.step(dt,position,facing,visual.group.position.z,visual);
     }
     setPose(g.ball.mesh,a.ball,b.ball,0);
     g.ball.velocity.fromArray(b.ball,7);

@@ -725,6 +725,74 @@ class TrailSignature {
   }
 }
 
+class HeatCheckBow {
+  constructor(scene) {
+    const T=window.THREE;
+    this.root=new T.Group();
+    this.root.name='Heat Check · energy bow';
+    scene.add(this.root);
+    this.flame=new T.MeshBasicMaterial({color:0xff691c,toneMapped:false,transparent:true,depthWrite:false});
+    this.light=new T.MeshBasicMaterial({color:0xffecad,toneMapped:false,transparent:true,depthWrite:false});
+    this.grip=new T.Vector3();
+    this.draw=new T.Vector3();
+    this.target=new T.Vector3();
+    this.direction=new T.Vector3();
+    this.up=new T.Vector3(0,1,0);
+    this.tip=new T.Vector3();
+    const curve=new T.CatmullRomCurve3([-.56,-.49,-.32,0,.32,.49,.56].map(y=>
+      new T.Vector3(0,y,.015-.61*y*y+.055*Number(Math.abs(y)>.54))));
+    this.arc=new T.Mesh(new T.TubeGeometry(curve,32,.019,7,false),this.flame);
+    this.root.add(this.arc);
+    this.strings=[-1,1].map(()=>{
+      const line=new T.Mesh(new T.CylinderGeometry(.005,.005,1,5),this.light);
+      this.root.add(line);
+      return line;
+    });
+    this.arrow=new T.Group();
+    this.root.add(this.arrow);
+    const shaft=new T.Mesh(new T.CylinderGeometry(.011,.008,1,6),this.light);
+    shaft.rotation.x=Math.PI/2;
+    shaft.position.z=-.5;
+    const head=new T.Mesh(new T.ConeGeometry(.046,.105,5),this.flame);
+    head.rotation.x=Math.PI/2;
+    this.arrow.add(shaft,head);
+  }
+
+  step(t,visual,yaw,rival) {
+    const {smoothstep,lerp}=window.THREE.MathUtils;
+    const {release,impact}=HEAT_CHECK;
+    this.root.visible=Boolean(visual) && t<impact+.24;
+    if(!this.root.visible)return;
+    const grip=visual.leftArm.userData.wrist.localToWorld(this.grip.set(0,-.045,.022));
+    const draw=visual.rightArm.userData.wrist.localToWorld(this.draw.set(0,-.045,.022));
+    const target=this.target;
+    if(rival) target.copy(rival).setY(rival.y+1.28);
+    else target.set(Math.sin(yaw),0,Math.cos(yaw)).multiplyScalar(1.3).add(grip);
+    const snap=smoothstep(t,release,release+.075);
+    this.flame.opacity=this.light.opacity=smoothstep(t,.12,.32)*(1-smoothstep(t,impact,impact+.24));
+    this.arc.position.copy(grip);
+    this.arc.rotation.y=yaw;
+    this.arc.scale.y=.6+.4*smoothstep(t,.08,.4);
+    this.arc.updateMatrixWorld();
+    draw.lerp(this.arc.localToWorld(this.tip.set(0,0,-.12)),snap);
+    this.strings.forEach((line,i)=>{
+      const end=this.arc.localToWorld(this.tip.set(0,i ? .56 : -.56,-.121));
+      line.position.lerpVectors(draw,end,.5);
+      line.scale.y=end.distanceTo(draw);
+      line.quaternion.setFromUnitVectors(this.up,end.sub(draw).normalize());
+    });
+    this.arrow.visible=t<impact;
+    if(!this.arrow.visible)return;
+    const flight=smoothstep(t,release,impact);
+    this.arrow.position.lerpVectors(grip,target,flight);
+    // Keep the tail nocked against the drawing hand until the string snaps.
+    this.direction.subVectors(grip,draw).normalize().add(this.arrow.position).lerp(target,snap);
+    this.arrow.lookAt(this.direction);
+    this.arrow.translateZ(.06*(1-flight));
+    this.arrow.scale.z=lerp(draw.distanceTo(grip)+.06,.47,snap);
+  }
+}
+
 class CelebrationSignature {
   constructor(scene) {
     const T=window.THREE;
@@ -791,6 +859,7 @@ class CelebrationSignature {
     }));
     this.frostMist.frustumCulled=false;
     this.frostMist.name='Cold breath and foot mist';
+    this.bow=new HeatCheckBow(scene);
     this.dummy=new T.Object3D();
     this.mouth=new T.Vector3();
     this.wakeStart=new T.Vector3();
@@ -809,7 +878,7 @@ class CelebrationSignature {
     for (const item of [...this.rings,this.spray]) item.material.color.setHex(color);
     this.spray.material.color.setHex(pose===5 ? 0x9feaff : color);
   }
-  step(dt,position,yaw,rigOffset=0,visual) {
+  step(dt,position,yaw,rigOffset=0,visual,rival) {
     if (this.pose===null) return;
     this.age+=dt;
     const t=this.age;
@@ -818,6 +887,7 @@ class CelebrationSignature {
     const cx=position.x+Math.sin(yaw)*rigOffset, cz=position.z+Math.cos(yaw)*rigOffset;
     if (pose===5) { this.splash(dt,yaw,cx,cz,visual); return; }
     if (pose===6) { this.chill(cx,cz,yaw,visual); return; }
+    if (pose===8) { this.bow.step(t,visual,yaw,rival); return; }
     for (let i=0;i<this.rings.length;i++) {
       const ring=this.rings[i];
       ring.visible=pose!==5 && pose!==9 && t>i*.11;
@@ -944,6 +1014,7 @@ class CelebrationSignature {
   }
   clear() {
     this.pose=null;
+    this.bow.root.visible=false;
     this.spray.geometry.setDrawRange(0,this.spray.geometry.attributes.position.count);
     for (const item of [...this.rings,this.spray,this.foam,this.water,this.cold,this.frostMist]) item.visible=false;
   }

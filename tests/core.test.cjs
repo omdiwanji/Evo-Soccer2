@@ -358,6 +358,32 @@ test('Cold visibly rubs the crossed arms without clipping',()=>{
   }
 });
 
+test('Heat Check draws the bow, releases, and clears the arrow on impact',()=>{
+  const scene=new THREE.Scene(), visual=new PlayerVisual(), effect=new CelebrationSignature(scene);
+  const rival=new PlayerVisual();
+  scene.add(visual.group,rival.group);
+  const target=vector(0,0,1.8);
+  const {release,impact}=vm.runInContext('HEAT_CHECK',world);
+  visual.celebrate(8);
+  effect.start(8,0xff7211);
+  let lastZ=0;
+  for(let i=1;i<=124;i++){
+    visual.animate(1/60,0,0);
+    effect.step(1/60,vector(),0,0,visual,target);
+    const {bow,age}=effect;
+    if(age>.6 && age<release) assert.ok(bow.root.visible && bow.arrow.scale.z>.54);
+    if(age>release && age<impact) {
+      assert.ok(bow.arrow.visible && bow.arrow.position.z>lastZ);
+      lastZ=bow.arrow.position.z;
+    }
+    if(age>=impact && age-1/60<impact) rival.knockDown(1);
+    rival.animate(1/60,0,0,0,1,0,{holdFall:true});
+    if(age>impact) assert.equal(bow.arrow.visible,false);
+  }
+  assert.ok(lastZ>1.7 && !effect.bow.root.visible);
+  assert.ok(rival.head.getWorldPosition(vector()).y<.6);
+});
+
 test('Heat Check extends the pointing arm toward the rival and draws the other hand to the shoulder',()=>{
   const visual=new PlayerVisual();
   visual.celebrate(8,false);
