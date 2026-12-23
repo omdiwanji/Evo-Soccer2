@@ -222,7 +222,7 @@ class Arena {
     this.scene.background=this.skyColor=new THREE.Color(c.sky);
     this.scene.fog=this.arenaFog=new THREE.Fog(c.fog,c.fogNear,c.fogFar);
     const { halfWidth: w, halfLength: l } = this;
-    const Venue={neon:NeonRooftop,ocean:OceanCargoShip,moss:JungleCanopy,favela:InfernoCaldera}[theme];
+    const Venue={neon:NeonRooftop,ocean:OceanCargoShip,moss:JungleCanopy,favela:InfernoCaldera,ice:GlacierCave}[theme];
     this.openAir=Boolean(Venue);
     if (!this.openAir) addMesh(g, new THREE.PlaneGeometry(120, 120), mat(c.wall, .96), [0, -.045, 0], [-Math.PI / 2, 0, 0], false);
     const turf = new THREE.Mesh(new THREE.PlaneGeometry(w*2,l*2,104,184),this.environment.turf());

@@ -13,7 +13,7 @@ const ARENA_LIGHTING = {
   },
   ice: {
     spots:[[-16,13,-15,0xc1eeff],[16,13,-15,0x8eafff],[-16,13,15,0xe9f9ff],[16,13,15,0x70d4ff]],
-    power:9.5, shafts:.029, haze:0x86b8ec, bloom:.032, bloomThreshold:1.28, grade:[.972,1.013,1.075], disk:[-.55,.73,.41], diskColor:0xe4f9ff
+    power:1.05, angle:.83, shafts:.012, haze:0x638db6, bloom:.012, bloomThreshold:1.43, grade:[.975,1.005,1.025], disk:[-.55,.73,.41], diskColor:0xe4f9ff
   },
   pro: {
     spots:[[-15,13,-14,0xf4f9ff],[15,13,-14,0xa3c6ff],[-15,13,14,0xceecff],[15,13,14,0xf5fbff]],

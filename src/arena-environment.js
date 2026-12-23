@@ -126,7 +126,7 @@ class ArenaEnvironment {
   }
 
   build() {
-    const builders = {pro:'championship',ice:'glacier'};
+    const builders = {pro:'championship'};
     if (Object.hasOwn(builders,this.theme)) {
       this[builders[this.theme]]();
       this.horizon();
@@ -183,25 +183,6 @@ class ArenaEnvironment {
       this.object(new T.TorusGeometry(19.25,.046,6,40,Math.PI),magma,0,3,z);
     }
     this.particles(0xff884d,128,{size:.16,opacity:.8,ceiling:10,rate:2.1,spread:6});
-  }
-
-  glacier() {
-    const T = window.THREE;
-    const ice = new T.MeshPhysicalMaterial({color:0x72c6eb,metalness:.13,roughness:.20,clearcoat:.67,transparent:true,opacity:.72,depthWrite:false});
-    const snow = mat(0xd4efff,.84);
-    for (const side of [-1,1]) {
-      for (let i=0;i<14;i++) {
-        const z=(i-6.5)*5.9, x=side*(17+seeded(i+88)*6), h=3+seeded(i+22)*8;
-        this.object(new T.ConeGeometry(1+seeded(i+41)*1.17,h,5),ice,x,h*.42,z,0,i*.85,side*(seeded(i)*.57-.22));
-      }
-      for (let i=0;i<7;i++) {
-        const h=13+seeded(i+3)*18;
-        this.object(new T.ConeGeometry(h*.57,h,5),snow,side*(34+seeded(i+5)*18),h*.40,(i-3)*15,0,i*.82);
-      }
-    }
-    const strut = glow(0x96ccea,.21);
-    for (const z of [-29,-14,0,14,29]) this.object(new T.TorusGeometry(18.6,.097,6,52,Math.PI),strut,0,-.2,z);
-    this.particles(0xe5f8ff,160,{size:.155,opacity:.72,ceiling:13,rate:-.72,spread:7});
   }
 
   championship() {

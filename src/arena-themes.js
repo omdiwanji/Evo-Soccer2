@@ -11,9 +11,9 @@ const ARENA_STYLE = {
   favela:{name:'Inferno Caldera',arena:'Inferno Caldera',sky:0xf47644,horizon:0x923d31,fog:0x813529,fogNear:27,fogFar:85,
     turf:0x3b3835,turf2:0x333232,turfRoughness:.94,rim:0xffb074,glow:0xff813d,wall:0x392d33,stone:0xa96857,
     fill:[0xe5d8ee,0x58323a,.99],key:[0xffe1bc,1.45,-22,19,9],exposure:1.00,emissive:1.2,line:0xfff5e6,ball:0xffead3,crate:[0x332340,0xffa468,0xffdba6],motif:'sun'},
-  ice:{name:'Glacier',arena:'Glacier Dome',sky:0x214a78,horizon:0xa1cbe7,fog:0x6b9bbd,fogNear:42,fogFar:104,
-    turf:0x437a58,turf2:0x315750,turfRoughness:.96,rim:0xbfc8ff,glow:0xa1f4ff,wall:0x365f89,stone:0x667eaa,
-    fill:[0xc7edff,0x567298,1.17],key:[0xd6ecff,1.42,-13,30,16],exposure:1.00,emissive:1.05,line:0xe9f5ff,ball:0xd6f5ff,crate:[0x254366,0xbcf5ff,0xb0caff],motif:'frost'},
+  ice:{name:'Glacier Cave',arena:'Glacier Cave',sky:0x214a78,horizon:0xa1cbe7,fog:0x214264,fogNear:25,fogFar:82,
+    turf:0x205344,turf2:0x1b473f,turfRoughness:.99,rim:0xbfc8ff,glow:0xa1f4ff,wall:0x365f89,stone:0x667eaa,
+    fill:[0xc7edff,0x49688a,.98],key:[0xe3f2ff,1.25,-13,30,16],exposure:.94,emissive:.82,line:0xe9f5ff,ball:0xd6f5ff,crate:[0x254366,0xbcf5ff,0xb0caff],motif:'frost'},
   moss:{name:'Jungle Canopy',arena:'Jungle Canopy',sky:0x688e87,horizon:0xbac896,fog:0x859d81,fogNear:51,fogFar:161,
     turf:0x265639,turf2:0x204b34,turfRoughness:.96,rim:0xf4d98d,glow:0x00a8ff,wall:0x182238,stone:0x7c8370,
     fill:[0xdcefd8,0x536350,1.04],key:[0xffe4b1,1.39,-19,31,17],exposure:.98,emissive:.85,line:0xf3fbff,ball:0xe4fbff,crate:[0x223b38,0xb5edb7,0xf3dfa2],motif:'leaf'}
