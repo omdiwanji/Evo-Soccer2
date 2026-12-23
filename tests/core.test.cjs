@@ -558,16 +558,25 @@ test('practice keeper cuts the angle and drops to defend an incoming shot',()=>{
   assert.ok(defense.goalThreat && defense.time>0);
 });
 
-test('held sideways input settles behind travel without steering itself into a circle',()=>{
+for (const side of [-1,1]) for (const forward of [0,1]) test(`holding ${forward?'W + ':''}${side<0?'A':'D'} keeps steering through a full turn`,()=>{
   const player=actor();
   const camera=new ActionCamera(new THREE.PerspectiveCamera(60,16/9,.1,120));
   const ball={owner:null,position:vector(3,.265,1)};
   const game={player,camera,arena,toast(){}};
-  const input={getMovement:()=>new THREE.Vector2(1,0),down:()=>false,tap:()=>false};
+  const input={getMovement:()=>new THREE.Vector2(side,forward).normalize(),down:()=>false,tap:()=>false};
   camera.reset(player,arena);
-  for(let i=0;i<90;i++){player.movement.update(1/60,input,ball,game);camera.update(1/60,player,arena);}
-  assert.ok(player.position.x < -7 && Math.abs(player.position.z)<1e-7);
-  assert.ok(camera.forward.dot(player.velocity.clone().normalize()) > .998);
+  let turn=0;
+  for(let i=0;i<210;i++){
+    const before=camera.forward.clone();
+    player.movement.update(1/60,input,ball,game);
+    camera.update(1/60,player,arena);
+    const step=-side*Math.asin(before.cross(camera.forward).y);
+    assert.ok(step>0 && step<=2.9/60+1e-6);
+    turn+=step;
+    if(i===5) assert.ok(player.position.x*side<0);
+    if(i>30) assert.ok(player.velocity.dot(camera.right)*side>1);
+  }
+  assert.ok(turn>2*Math.PI);
   const previous = camera.forward.clone();
   player.velocity.set(0,0,0);
   player.facing+=Math.PI;

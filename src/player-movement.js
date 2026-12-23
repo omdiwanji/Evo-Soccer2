@@ -135,8 +135,9 @@ class PlayerMovement {
     else {
       const angle = Math.atan2(axes.x, axes.y);
       const change = angle - this.steeringAngle;
-      if (this.steeringAngle === null || Math.abs(Math.atan2(Math.sin(change), Math.cos(change))) > .18) {
-        // Sample the camera at the direction change. Re-evaluating held D as the camera yaws would make it orbit forever.
+      // Held lateral input steers with the rotating view. Keep straight reverse
+      // anchored so holding S doesn't flip movement as the camera catches up.
+      if (Math.abs(axes.x) > .03 || this.steeringAngle === null || Math.abs(Math.atan2(Math.sin(change), Math.cos(change))) > .18) {
         this.steeringAngle = angle;
         this.steeringForward.copy(game.camera.forward);
         this.steeringRight.copy(game.camera.right);
