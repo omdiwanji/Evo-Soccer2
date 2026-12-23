@@ -33,11 +33,18 @@ class ArenaEnvironment {
     const synthetic=this.theme==='neon' || this.theme==='pro';
     const material = new T.MeshPhysicalMaterial({color:c.turf,roughness:c.turfRoughness,metalness:0,specularIntensity:.25,
       normalMap:arenaGrassTexture(synthetic),normalScale:new T.Vector2(.59,.49)});
+    const surfaces=this.arena.surfaces;
+    // Relief stays below the contact plane so paint and physics remain aligned.
+    material.displacementMap=surfaces.detail;
+    material.displacementScale=.006;
+    material.displacementBias=-.006;
     const stripe = {value:new T.Color(c.turf2)};
     const frost = this.theme==='ice' ? 1 : 0, circuit = this.theme==='neon' ? 1 : 0;
     const canopy=this.theme==='moss';
     material.onBeforeCompile = shader=>{
       shader.uniforms.turfStripe = stripe;
+      shader.uniforms.wornSurface={value:surfaces.substrate};
+      shader.uniforms.pitchDetail={value:surfaces.detail};
       if (canopy) shader.uniforms.canopyTime=this.time;
       Object.assign(shader.uniforms,this.arena.lighting.uniforms,this.arena.grass.uniforms);
       shader.vertexShader = 'varying vec2 bladeUV;varying vec3 fieldWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -45,7 +52,7 @@ class ArenaEnvironment {
       shader.fragmentShader = ARENA_GOAL_SURFACE+`
         uniform vec3 turfStripe;varying vec2 bladeUV;varying vec3 fieldWorld;
         ${canopy ? 'uniform float canopyTime;' : ''}
-        uniform sampler2D grassContact;uniform vec2 grassExtent;
+        uniform sampler2D grassContact, wornSurface, pitchDetail;uniform vec2 grassExtent;
         float turfHash(vec2 cell) {return fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.54);}
         float turfNoise(vec2 p) {
           vec2 a=floor(p),s=fract(p);s=s*s*(3.-2.*s);
@@ -96,10 +103,15 @@ class ArenaEnvironment {
           diffuseColor.rgb*=mix(vec3(.96,.985,.94),vec3(1.055,1.043,1.012),canopyShade);
         ` : ''}
         float compression=texture2D(grassContact,(fieldWorld.xz/grassExtent+1.)*.5).r;
+        vec4 relief=texture2D(pitchDetail,(bladeUV/(2.*grassExtent)+.5)*vec2(5.,9.));
+        vec3 grit=texture2D(wornSurface,bladeUV*.79).rgb;
+        float erosion=smoothstep(.61,.94,relief.b+.36*fieldUse+.13*compression+.07*imprint);
+        diffuseColor.rgb*=mix(vec3(.85,.89,.92),vec3(1.16,1.11,1.04),relief.r);
+        diffuseColor.rgb=mix(diffuseColor.rgb,grit,erosion*(.08+.43*fieldUse));
         diffuseColor.rgb*=1.-compression*.29;
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor+grain*.084+(fine-.5)*.024+boxWear*.026+imprint*.035-compression*.018,.90,1.);
+        roughnessFactor=clamp(roughnessFactor+grain*.084+(fine-.5)*.024+boxWear*.026+imprint*.035-compression*.018+(relief.g-.5)*.13,.90,1.);
       `).replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
         if (arenaCue>.001) {

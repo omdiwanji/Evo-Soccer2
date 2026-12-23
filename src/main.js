@@ -179,6 +179,7 @@ class Arena {
   clear() {
     this.lighting?.restore();
     this.grass?.dispose();
+    this.surfaces?.dispose();
     const resources = new Set();
     this.group.traverse((object) => {
       if (object.geometry) resources.add(object.geometry);
@@ -214,6 +215,7 @@ class Arena {
     }
     this.clear(); this.theme = theme; const c = this.style = ARENA_STYLE[theme]; const g = this.group;
     this.lighting = new ArenaLighting(this);
+    this.surfaces = new ArenaSurfaces(theme);
     this.environment = new ArenaEnvironment(this);
     this.stadium = new ArenaStadiumDetails(this);
     this.grass = new PitchGrass(this);
@@ -223,7 +225,7 @@ class Arena {
     const Venue={neon:NeonRooftop,ocean:OceanCargoShip,moss:JungleCanopy}[theme];
     this.openAir=Boolean(Venue);
     if (!this.openAir) addMesh(g, new THREE.PlaneGeometry(120, 120), mat(c.wall, .96), [0, -.045, 0], [-Math.PI / 2, 0, 0], false);
-    const turf = new THREE.Mesh(new THREE.PlaneGeometry(w*2,l*2),this.environment.turf());
+    const turf = new THREE.Mesh(new THREE.PlaneGeometry(w*2,l*2,104,184),this.environment.turf());
     turf.rotation.x = -Math.PI/2; turf.receiveShadow = true; g.add(turf);
     const lineMat = new THREE.MeshBasicMaterial({ color:c.line,transparent:true,opacity:.82,toneMapped:false });
     lineMat.onBeforeCompile=shader=>{
@@ -404,6 +406,7 @@ class Arena {
         ` : ''}
       `);
     };
+    this.surfaces.weatherBoards(boardMat,w,l,canopy);
     boardMat.customProgramCacheKey=()=> canopy ? 'evo-canopy-kickboards' : 'evo-scuffed-kickboards';
     const glassLook={neon:[.16,.26],ocean:[.12,.15],favela:[.13,.36],ice:[.19,.23],pro:[.11,.19],moss:[.13,.29]}[this.theme];
     const glassMat = new THREE.MeshPhysicalMaterial({ color: c.glow, transparent: true, opacity:glassLook[0], roughness:glassLook[1], clearcoat:.55,depthWrite:false });

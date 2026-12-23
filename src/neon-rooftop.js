@@ -44,17 +44,21 @@ class NeonRooftop {
     material.onBeforeCompile=shader=>{
       shader.uniforms.cityFloor={value:new T.Vector2(width,height)};
       shader.uniforms.cityDensity={value:density};
-      shader.vertexShader='varying vec2 wallMeters;varying float wallSeed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader='varying vec2 wallMeters;varying float wallSeed;varying vec3 roomRay;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         wallMeters=uv;
         wallSeed=0.;
+        mat4 facadeFrame=modelMatrix;
         #ifdef USE_INSTANCING
+          facadeFrame=modelMatrix*instanceMatrix;
           wallMeters*=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
           wallSeed=dot(instanceMatrix[3].xz,vec2(.169,.283));
         #endif
+        vec3 sight=(facadeFrame*vec4(position,1.)).xyz-cameraPosition;
+        roomRay=vec3(dot(sight,normalize(facadeFrame[0].xyz)),dot(sight,normalize(facadeFrame[1].xyz)),dot(sight,normalize(facadeFrame[2].xyz)));
       `);
       shader.fragmentShader=`
-        uniform vec2 cityFloor;uniform float cityDensity;varying vec2 wallMeters;varying float wallSeed;
+        uniform vec2 cityFloor;uniform float cityDensity;varying vec2 wallMeters;varying float wallSeed;varying vec3 roomRay;
         float windowHash(vec2 p) {return fract(sin(dot(p,vec2(17.13,117.79))+wallSeed*11.71)*24653.43);}
       `+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
@@ -73,7 +77,17 @@ class NeonRooftop {
         vec3 lamp=mix(vec3(.42,.213,.075),vec3(.096,.247,.415),step(.67,windowHash(room+31.)));
         lamp*=.64+windowHash(room+71.)*.55;
         diffuseColor.rgb*=.85+.14*windowHash(room)+sill*.68;
-        vec3 viewGlass=vec3(.010,.018,.037)+lit*lamp*(1.-blinds*.62)*(.71+.29*st.y);
+        // Intersect the eye ray with a recessed room in cell coordinates.
+        vec3 ray=vec3(roomRay.xy/cityFloor,abs(roomRay.z)/(3.+cell*4.));
+        vec3 origin=vec3(st,0.);
+        vec3 exitDist=abs(step(vec3(0.),ray)-origin)/max(abs(ray),vec3(.0001));
+        vec3 hit=origin+ray*min(exitDist.x,min(exitDist.y,exitDist.z));
+        float back=step(exitDist.z,min(exitDist.x,exitDist.y));
+        float ceiling=step(exitDist.y,min(exitDist.x,exitDist.z))*step(0.,ray.y);
+        float fixture=ceiling*(1.-smoothstep(.12,.23,length((hit.xz-.5)*vec2(1.,.65))));
+        float desk=back*step(hit.y,.24)*step(abs(hit.x-.5),.38);
+        float roomLight=(.53+.33*back+.24*ceiling+.24*hit.y+fixture*.96)*(1.-.77*desk);
+        vec3 viewGlass=vec3(.010,.018,.037)+lit*lamp*(1.-blinds*.62)*roomLight;
         diffuseColor.rgb=mix(diffuseColor.rgb,viewGlass,glass*(1.-mullion*.65));
       `);
     };
