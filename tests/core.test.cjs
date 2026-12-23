@@ -358,6 +358,18 @@ test('Cold visibly rubs the crossed arms without clipping',()=>{
   }
 });
 
+test('Heat Check extends the pointing arm toward the rival and draws the other hand to the shoulder',()=>{
+  const visual=new PlayerVisual();
+  visual.celebrate(8,false);
+  for(let i=0;i<90;i++) visual.animate(1/60,0,0);
+  const hand=visual.leftArm.userData.wrist.getWorldPosition(vector());
+  const shoulder=visual.leftArm.getWorldPosition(vector());
+  const drawn=visual.rightArm.userData.wrist.getWorldPosition(vector());
+  assert.ok(hand.z-shoulder.z>.31 && hand.y>shoulder.y+.08);
+  assert.ok(drawn.distanceTo(visual.rightArm.getWorldPosition(vector()))<.24);
+  assert.ok(visual.leftArm.userData.fingers[0].rotation.x>0);
+});
+
 test('Tidal Knee Slide holds the salute, planted knees and spray in the final second',()=>{
   const scene = new THREE.Scene(), visual = new PlayerVisual();
   const model = new THREE.Group();

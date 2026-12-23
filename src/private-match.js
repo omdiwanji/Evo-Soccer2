@@ -83,7 +83,7 @@ class PrivateMatch {
     if (code) this.code.focus();
   }
 
-  outfit() {return {name:this.game.identity.value,look:this.game.locker.appearance()};}
+  outfit() {return {name:this.game.identity.value,look:{...this.game.locker.appearance(),heatCheck:this.game.collection.equipped('celebration')?.pose===8}};}
 
   async send(action,body={},session=this.session) {
     if(this.cloud)return CloudRoom.request(this.cloud,action,body,session);
@@ -273,6 +273,7 @@ class PrivateMatch {
       p.seat=member?.id;
       p.left=false;
       p.local=member?.id===r.id;
+      p.heatCheck=member?.outfit?.look?.heatCheck===true;
       p.group.visible=p.label.visible=p.ring.visible=true;
       p.marker.visible=p.local;
       this.stage.dress(p,member,p.local,true);

@@ -34,6 +34,15 @@ function egoistCameraShot(scorer,rival,view,target) {
   target.copy(scorer).lerp(rival,.18).setY(1.02);
 }
 
+function heatCameraShot(scorer,rival,view,target) {
+  const dx=rival.x-scorer.x,dz=rival.z-scorer.z;
+  const scale=2.95/Math.max(.01,Math.hypot(dx,dz));
+  target.copy(scorer).lerp(rival,.43).setY(1.12);
+  view.copy(target).setY(1.21);
+  view.x-=dz*scale;
+  view.z+=dx*scale;
+}
+
 function coldCameraShot(position,yaw,view,target) {
   const {distance,height,aim,offset}=COLD_HERO;
   const x=Math.sin(yaw), z=Math.cos(yaw);
@@ -246,10 +255,10 @@ class PostGoalSequence {
     for (const [label] of this.labels) label.visible = false;
     this.startPosition = scorer?.position.clone();
     const celebration = scorer === game.player ? game.collection.equipped('celebration') : null;
-    this.pose = celebration?.pose ?? (scorer === game.player ? 0 : 2);
+    this.pose = celebration?.pose ?? (scorer === game.player ? 0 : scorer?.heatCheck ? 8 : 2);
     this.celebrationColor = celebration?.color;
     this.rival = null;
-    if (scorer && celebration?.id === 'neon-celebration') {
+    if (scorer && (celebration?.id === 'neon-celebration' || this.pose===8)) {
       let nearest = Infinity;
       for (const candidate of game.activePlayers()) {
         if (candidate.team === team) continue;
@@ -333,7 +342,8 @@ class PostGoalSequence {
       const spot = trySide(angle);
       if (spot.distanceTo(rival.position)<1.5) continue;
       fallback ??= spot;
-      egoistCameraShot(spot,rival.position,this.view,this.target);
+      const shot=this.pose===8 ? heatCameraShot : egoistCameraShot;
+      shot(spot,rival.position,this.view,this.target);
       const cameraInside = clampCinematicPoint(this.view.clone(),arena,.48);
       if (cameraInside.distanceToSquared(this.view)<.14) return spot;
     }
@@ -380,12 +390,13 @@ class PostGoalSequence {
       if (this.rival && this.age > .24) this.face(this.rival,scorer.position.clone().sub(this.rival.position),dt);
       if (!approaching && !this.emoting) {
         this.emoting = true;
-        const duration = tidal ? CELEBRATION_TIME-TIDAL_RUN_UP : undefined;
-        scorer.visual.celebrate(this.pose,Boolean(this.rival),tidal ? 0 : undefined,duration);
+        const duration = tidal ? CELEBRATION_TIME-TIDAL_RUN_UP : this.pose===8 ? CELEBRATION_TIME-this.age+.1 : undefined;
+        const knockdown=Boolean(this.rival) && this.pose!==8;
+        scorer.visual.celebrate(this.pose,knockdown,tidal ? 0 : undefined,duration);
         if (cold || tidal) scorer.visual.flow.reset();
-        else scorer.visual.triggerAura(CELEBRATION_TIME-this.age,this.rival ? 1.85 : 1.23,this.rival ? 'egoist' : 'goal');
+        else scorer.visual.triggerAura(CELEBRATION_TIME-this.age,knockdown ? 1.85 : 1.23,knockdown ? 'egoist' : 'goal');
         this.accent.start(this.pose,this.celebrationColor ?? scorer.visual.flow.style.color ?? 0x00a8ff,duration);
-        if (this.rival) {
+        if (knockdown) {
           this.rival.visual.stagger(1);
           this.impact.start(this.rival.position.clone().lerp(scorer.position,.27),scorer.visual.flow.style.color || 0x00a8ff);
         }
@@ -399,6 +410,8 @@ class PostGoalSequence {
     if (!scorer) {
       this.view.set(origin.x+5,3.3,origin.z-Math.sign(origin.z||1)*5);
       this.target.copy(origin).setY(1.1);
+    } else if (this.rival && this.emoting && this.pose===8) {
+      heatCameraShot(scorer.position,this.rival.position,this.view,this.target);
     } else if (this.rival && this.emoting) {
       egoistCameraShot(scorer.position,this.rival.position,this.view,this.target);
     } else {
@@ -431,8 +444,9 @@ class PostGoalSequence {
         this.view.copy(this.target).addScaledVector(right,span).addScaledVector(scorer.forward(),canopy ? -4.3 : 2.03).setY(height);
       }
     }
-    const egoist = this.rival && this.emoting;
-    this.camera(game,dt,egoist ? 39 : lerp(54,tidal ? 44 : COLD_HERO.fov,heroMix),false,egoist ? -.10 : 0);
+    const egoist = this.rival && this.emoting && this.pose!==8;
+    const heat = this.rival && this.emoting && this.pose===8;
+    this.camera(game,dt,egoist ? 39 : heat ? 41 : lerp(54,tidal ? 44 : COLD_HERO.fov,heroMix),false,egoist ? -.10 : 0);
     game.ui.goalFade.style.opacity = smoothstep(this.age,CELEBRATION_TIME-.23,CELEBRATION_TIME);
     if (this.age>=CELEBRATION_TIME) this.beginReplay(game);
   }

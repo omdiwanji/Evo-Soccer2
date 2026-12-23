@@ -410,6 +410,20 @@ class AthleticAnimator {
     wrist.quaternion.slerp(this.palmRotation.slerp(this.q,fold),alpha);
   }
 
+  heatCheckArm(arm,left,age,alpha) {
+    const {lerp,smoothstep}=window.THREE.MathUtils;
+    // Draw both hands in, then extend the index finger along the opponent line.
+    const reach=smoothstep(age,.16,.48);
+    const aim=left ? this.armReach.set(lerp(.32,.63,reach),lerp(.31,.46,reach),lerp(.22,.116,reach)) :
+      this.armReach.set(-.185,.415+.018*reach,.173);
+    this.reachArm(arm,aim,this.armElbow.set(left ? .52 : -1,-1,.12),alpha);
+    const up=left ? this.palmY.set(-.95,-.10,-.31) : this.palmY.set(-.72,-.69,.08);
+    this.turnPalm(arm,up.normalize(),1,alpha);
+    for(const [i,finger] of arm.userData.fingers.entries()) {
+      finger.rotation.x=lerp(finger.rotation.x,left && i===0 ? .26 : left ? -1.78 : -.56,alpha);
+    }
+  }
+
   tidalSalute(arm, left, age, weight, alpha) {
     const {lerp,smoothstep}=window.THREE.MathUtils;
     const settle=smoothstep(age,.07,.41);
@@ -578,6 +592,7 @@ class AthleticAnimator {
     this.celebrating = Math.max(0,this.celebrating-dt);
     this.celebrationWeight = smooth(this.celebrationWeight,this.celebrating ? 1 : 0,13);
     const age = this.celebrationDuration-this.celebrating;
+    const heat=stomp*smoothstep(age,.045,.42);
     const canopy = kind===CANOPY_SALUTE.pose;
     const {takeoff,landing} = CANOPY_SALUTE;
     const flight = canopy ? clamp((age-takeoff)/(landing-takeoff),0,1) : 0;
@@ -595,10 +610,10 @@ class AthleticAnimator {
     const forwardLean=pace*.17+this.driveLean+this.dribble*.07+.13*this.stance-.22*slideWeight
       +pose.spine+this.torsoBreath+point*.30+knees*.32+brace*.47-recoil*.38+shiver+.28*crouch+.12*absorb-.18*lift;
     this.rotation(v.body,lerp(forwardLean,-.14,kneeSlide),
-      -.189*cycleTurn*this.run*(1-kneeSlide)+pose.twist+gesture*(kind===1 ? .13 : stomp*.26)+kneeSlide*.075,
-      -.195*this.bank-pose.shoulder*.245+raisedArm*.17+recoil*.18+shiver*.82+kneeSlide*.032,alpha);
+      -.189*cycleTurn*this.run*(1-kneeSlide)+pose.twist+(kind===1 ? gesture*.13 : 0)+kneeSlide*.075-heat*1.22,
+      -.195*this.bank-pose.shoulder*.245+raisedArm*.17+recoil*.18+shiver*.82+kneeSlide*.032+heat*.34,alpha);
     this.rotation(v.head, -.48*(pace*.16+pose.spine)+this.stance*.03+point*.18+knees*.13+brace*.36-recoil*.24-cold*.105-kneeSlide*.10,
-      -.44*pose.twist+.08*this.bank-cold*.044-kneeSlide*.10, .14*this.bank+pose.shoulder*.095+cold*.069-kneeSlide*.066, alpha);
+      -.44*pose.twist+.08*this.bank-cold*.044-kneeSlide*.10+heat*1.07, .14*this.bank+pose.shoulder*.095+cold*.069-kneeSlide*.066-heat*.12, alpha);
     this.invPelvis.copy(v.hips.quaternion).invert();
 
     const slideDistance = kind === 5 ? tidalSlideTravel(age,this.celebrationDuration)*this.slideReach : 0;
@@ -692,6 +707,10 @@ class AthleticAnimator {
       foot.target.y = Math.max(contact,foot.target.y);
       this.solve(leg,foot,plantedKnee);
       if (kneeSlide>.001) this.plantSlideKnee(leg,foot,kneeSlide);
+      if (kind===8 && this.celebrating>0) {
+        this.heatCheckArm(arm,left,age,alpha);
+        continue;
+      }
       if (kind===6 && this.celebrating>0) {
         this.rubShoulder(arm,foot.side,age,alpha);
         continue;
@@ -709,13 +728,13 @@ class AthleticAnimator {
         +.22*this.bank+pose.shoulder*.38;
       const celebrationZ = foot.side*(kind === 1 ? left ? 1.35+Math.sin(this.clock*11)*.23 : .18 :
         kind === 2 || kind === 5 ? 1.4 : kind === 4 && !left ? .18 :
-          kind===8 ? .54+gesture*.10 : canopy ? .52+raisedArm*(left ? -.17 : -.36) : .99);
+          canopy ? .52+raisedArm*(left ? -.17 : -.36) : .99);
       const celebrationX = kind === 3 || kind === 7 || (kind === 4 && left) ? -1.24 :
-        kind===8 ? -.42-gesture*.33 : canopy ? .16+.69*crouch-raisedArm*(left ? .76 : 2.62) : -.39;
+        canopy ? .16+.69*crouch-raisedArm*(left ? .76 : 2.62) : -.39;
       this.rotation(arm,lerp(shoulderX,this.pointDown ? left ? -.83 : .42 : celebrationX,this.celebrationWeight),
         -.075*this.bank*foot.side,lerp(shoulderZ+down*.63*foot.side,this.pointDown ? foot.side*(left ? .13 : .45) : celebrationZ,this.celebrationWeight),alpha);
       this.rotation(arm.userData.elbow,lerp(.17+(pace*.74+.18*cycle)*this.run+.32*this.stance+Math.abs(pose.shoulder)*.29+knees*.51+recoil*.36+braceArm*.49,
-        kind === 4 && left ? .13 : kind===8 ? 1.39 : canopy ? .15+raisedArm*(left ? .91 : .54) : .65,this.celebrationWeight),0,0,alpha);
+        kind === 4 && left ? .13 : canopy ? .15+raisedArm*(left ? .91 : .54) : .65,this.celebrationWeight),0,0,alpha);
       this.rotation(arm.userData.wrist,-.06+cycle*.19*this.run-pose.shoulder*.11,
         foot.side*(.08+.17*this.celebrationWeight),-.12*this.bank,alpha);
       for (const [i,finger] of arm.userData.fingers.entries()) {
