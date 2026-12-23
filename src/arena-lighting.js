@@ -17,7 +17,7 @@ const ARENA_LIGHTING = {
   },
   pro: {
     spots:[[-15,13,-14,0xf4f9ff],[15,13,-14,0xa3c6ff],[-15,13,14,0xceecff],[15,13,14,0xf5fbff]],
-    power:13, shafts:.032, haze:0x46567f, bloom:.036, bloomThreshold:1.30, grade:[.99,1.013,1.037], disk:[0,1,0], diskColor:0xb4c7e7
+    power:1.15, angle:.82, shafts:.014, haze:0x46567f, bloom:.014, bloomThreshold:1.42, grade:[.99,1.005,1.015], disk:[0,1,0], diskColor:0xb4c7e7
   },
   moss: {
     spots:[[-17,11,-16,0xffdfb2],[17,11,-16,0xcfeaff],[-17,11,16,0xffe8bb],[17,11,16,0xcfeaff]],
@@ -120,7 +120,7 @@ class ArenaLighting {
     const cone=new T.ConeGeometry(6.25,1,24,1,true);
     cone.translate(0,-.5,0);
     for (const [px,py,pz,color] of this.preset.spots) {
-      const lamp=new T.SpotLight(color,this.preset.power,43,.58,.88,1.54);
+      const lamp=new T.SpotLight(color,this.preset.power,43,this.preset.angle ?? .58,.88,1.54);
       lamp.position.set(px,py,pz);
       const target=lamp.target;
       target.position.set(Math.sign(px)*halfWidth*.57,.015,Math.sign(pz)*halfLength*.51);
