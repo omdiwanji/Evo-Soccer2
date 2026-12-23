@@ -6,18 +6,17 @@ window.EVO_SUPABASE=Object.freeze({
 
 class CloudRoom extends EventTarget {
   static async request(config,action,body,session) {
-    if (action==='look'||action==='frame'||action==='input') {
+    if (action==='frame'||action==='input') {
       const link=session.link;
       if (!link?.online) throw Error('Offline');
       const status=await link.channel.send({type:'broadcast',event:action,payload:body.data});
       if(status!=='ok') throw Error('Update failed');
       return;
     }
-    const response=await fetch(config.url+'/rest/v1/rpc/evo_room',{
+    const response=await fetch(config.url+'/rest/v1/rpc/team_room',{
       method:'POST',headers:{apikey:config.key,'Content-Type':'application/json'},
       signal:AbortSignal.timeout(8000),keepalive:action==='leave',
-      body:JSON.stringify({op:action,invite:body.code,seat:session?.token,pitch:body.arena,
-        connected:session?.link?.online ? session.link.topic : null})
+      body:JSON.stringify({op:action,invite:body.code,seat:session?.token,payload:body.data})
     });
     const result=await response.json();
     if(!response.ok) {
@@ -33,7 +32,14 @@ class CloudRoom extends EventTarget {
     session.link=this;
     this.session=session;
     this.config=config;
-    this.init();
+    if(config)this.init();
+    else {
+      this.local=new EventSource('/api/private/team/events?token='+encodeURIComponent(session.token));
+      for(const e of ['input','frame'])this.local.addEventListener(e,msg=>this.emit(e,JSON.parse(msg.data)));
+      this.local.onopen=()=>{this.online=true;this.onopen?.();};
+      this.local.onerror=()=>{this.online=false;this.onerror?.();};
+      this.sync();
+    }
   }
 
   emit(type,data) {
@@ -57,7 +63,7 @@ class CloudRoom extends EventTarget {
     const previous=this.channel;
     const channel=this.channel=this.client.channel('evo:'+topic);
     if(previous) this.client.removeChannel(previous);
-    for(const event of ['look','input','frame']) channel.on('broadcast',{event},({payload})=>{
+    for(const event of ['input','frame']) channel.on('broadcast',{event},({payload})=>{
       if(this.channel===channel && payload && typeof payload==='object') this.emit(event,payload);
     });
     channel.subscribe(status=>{
@@ -68,14 +74,14 @@ class CloudRoom extends EventTarget {
   }
 
   async sync() {
-    let delay=1200;
+    let delay=950;
     try {
-      const room=await CloudRoom.request(this.config,'sync',{},this.session);
+      const room=await this.session.poll();
       if(this.done) return;
       if(room.closed) return this.emit('closed',{message:'Opponent disconnected.'});
-      if(room.channel!==this.topic) this.subscribe(room.channel);
-      if(this.online) this.onopen?.();
-      if(room.started) delay=2200;
+      if(this.config && room.channel!==this.topic) this.subscribe(room.channel);
+      if(this.config && this.online) this.onopen?.();
+      if(room.arena) delay=1450;
       const state=JSON.stringify(room);
       if(state!==this.last) this.emit('room',room);
       this.last=state;
@@ -89,6 +95,7 @@ class CloudRoom extends EventTarget {
 
   close() {
     this.done=true;
+    this.local?.close();
     this.online=false;
     clearTimeout(this.timer);
     this.client?.disconnect();

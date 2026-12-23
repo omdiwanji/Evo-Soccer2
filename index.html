@@ -70,6 +70,8 @@
         <section class="lobby-action-area">
           <div id="play-panel" class="tab-panel active">
             <div id="private-waiting" hidden>
+              <div id="team-choice"><button data-side="0">BLUE</button><button data-side="1">RED</button></div>
+              <button id="team-fill" hidden>AI FILL OFF</button>
               <button id="private-copy" class="secondary-action">ROOM <strong id="private-room-code"></strong> · COPY LINK</button>
               <input id="private-share" readonly hidden aria-label="Invite link">
               <button id="private-start" class="play-button" disabled><span>READY UP</span></button>
@@ -82,7 +84,7 @@
               <div id="mode-options" role="group" aria-label="Game modes" hidden>
                 <button type="button" data-mode="practice" aria-pressed="true"><span data-icon="ball"></span><span><b>Practice</b><small>Untimed free play</small></span></button>
                 <button type="button" data-mode="ai" aria-pressed="false"><span data-icon="clock"></span><span><b>1v1 vs AI</b><small>90-second match</small></span></button>
-                <button type="button" data-mode="private" aria-pressed="false"><span data-icon="lock"></span><span><b>Private match</b><small>1v1 with a friend</small></span></button>
+                <button type="button" data-mode="private" aria-pressed="false"><span data-icon="lock"></span><span><b>Private match</b><small>1v1 or 2v2 with friends</small></span></button>
               </div>
             </div>
             <button id="play-button" class="play-button"><span>PLAY</span> <small>FREE PLAY</small></button>
@@ -286,8 +288,9 @@
         </form>
       </dialog>
       <dialog id="private-match" class="private-match" aria-labelledby="private-heading">
-        <header><div><h2 id="private-heading">Private match</h2><p>1v1 · 90 seconds</p></div><button id="private-close" type="button" class="evo-button">Back</button></header>
+        <header><div><h2 id="private-heading">Private match</h2><p>90 seconds</p></div><button id="private-close" type="button" class="evo-button">Back</button></header>
         <form id="private-entry">
+          <div id="room-format"><button type="button" data-size="2" aria-pressed="true">1v1</button><button type="button" data-size="4" aria-pressed="false">2v2</button></div>
           <button id="private-create" type="button" class="evo-button primary">Create room</button>
           <div class="private-join"><label for="private-code">Room code</label><input id="private-code" maxlength="6" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="6 characters"><button class="evo-button" type="submit">Join room</button></div>
         </form>
@@ -351,6 +354,7 @@
     <script src="./src/locker.js"></script>
     <script src="./src/cloud-room.js"></script>
     <script src="./src/display-name.js"></script>
+    <script src="./src/team-stage.js"></script>
     <script src="./src/private-match.js"></script>
     <script src="./src/main.js"></script>
   </body>

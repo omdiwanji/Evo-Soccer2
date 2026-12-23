@@ -223,3 +223,25 @@ button:active { translate:0 1px; }
 .profile-summary .about-evo { pointer-events:auto; color:white; background:#0b0d12eb; padding:10px; max-height:35vh; overflow:auto }
 .about-evo summary { cursor:pointer; font:bold 13px Arial,sans-serif; color:#8ad8ff }
 .profile-summary .about-evo p { margin:10px 0 0; color:white; font:13px/1.4 Arial,sans-serif }
+
+#room-format,#team-choice {display:flex;gap:6px}
+:is(#room-format,#team-choice) button,#team-fill {flex:1; padding:10px 5px; border:1px solid #43516b; color:white; background:#121a2f; font:bold 13px Arial; cursor:pointer}
+:is(#room-format,#team-choice) button[aria-pressed=true],#team-fill[aria-pressed=true] {border-color:#00a8ff;background:#00a8ff;color:#0b0d12}
+#team-choice [data-side="1"][aria-pressed=true] {background:#bd2947;color:white;border-color:#ff6274}
+#team-choice button:disabled,#team-fill:disabled {cursor:default}
+#room-tags {left:41%;width:min(69vw,140vh);gap:2%;top:max(62px,12vh)}
+#room-tags span {width:23%;font-size:clamp(8px,1vw,11px);border-bottom-width:2px}
+#room-tags[data-size="2"] {gap:26%}
+#room-tags span.red {border-color:#ff465d}
+#room-tags span.red.ready {background:#bd2947;color:white}
+#room-tags b {font-size:clamp(11px,1.15vw,15px)}
+#lobby.in-room .lobby-action-area {width:min(22vw,300px);min-width:190px;right:2vw}
+@media(max-width:700px){
+ #room-tags {left:50%;width:98vw;gap:1%}
+ #room-tags span {width:24%;white-space:normal}
+ #lobby.in-room .lobby-action-area {right:50%;transform:translateX(50%);width:min(92vw,380px)}
+ #private-waiting:not([hidden]) {grid-template-columns:1fr 1fr}
+ #team-choice,#room-note,#private-share {grid-column:1/-1}
+ #private-start {font-size:14px}
+ #private-copy {flex-wrap:wrap;font-size:10px}
+}

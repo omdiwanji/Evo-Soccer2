@@ -808,7 +808,10 @@ class Game {
     document.querySelector('#play-button > span').textContent=mode==='private' ? 'ROOMS' : 'PLAY';
     document.querySelector('#play-button small').textContent=this.timedMatch ? `1v1 · ${formatMatchTime(MATCH_DURATION_SECONDS)}` : 'Free play';
   }
-  activePlayers() { return this.timedMatch ? this.duelPlayers : this.mode==='training' ? this.trainingPlayers : this.practicePlayers; }
+  activePlayers() {
+    if(this.mode==='private')return this.privateMatch.active??this.duelPlayers;
+    return this.timedMatch ? this.duelPlayers : this.mode==='training' ? this.trainingPlayers : this.practicePlayers;
+  }
   togglePause() {
     if (!this.playing) return;
     this.paused = !this.paused;
@@ -904,8 +907,8 @@ class Game {
     this.keeperSystem.configure(this.mode==='practice' || this.mode==='training');
     this.liveActors = active;
     this.stats = new MatchStats(active);
-    this.player=this.mode==='private' && this.privateMatch.guest ? this.duelPlayers[1] : this.duelPlayers[0];
-    this.identity.assign(this.player,this.mode==='private'?this.privateMatch.remoteName:'Nexus');
+    this.player=this.mode==='private' ? this.privateMatch.me : this.duelPlayers[0];
+    if(this.mode!=='private')this.identity.assign(this.player,'Nexus');
     this.dribbleRoutes = new Map(active.map(actor=>[actor,actor===this.player ? this.egoFlow : new EgoFlow()]));
     this.ball.stats = this.stats;
     for (const actor of this.actors) actor.group.visible = active.includes(actor);
@@ -928,7 +931,7 @@ class Game {
     document.getElementById('pause-heading').textContent=this.mode==='private' ? 'MATCH MENU' : 'PAUSED';
     document.querySelector('#exit-button span').textContent=this.mode==='private' ? 'MENU' : 'PAUSE';
     document.getElementById('play-again').textContent=this.mode==='private' ? 'ROOM LOBBY' : 'PLAY AGAIN';
-    if (this.mode!=='training') this.toast(this.mode==='private' ? 'PRIVATE 1V1' : isAIMatch(this.mode) ? (this.matchRanked ? `1V1 · ${this.profile.name.toUpperCase()}` : '1V1 EXHIBITION') : 'PRACTICE');
+    if (this.mode!=='training') this.toast(this.mode==='private' ? (active.length===4?'PRIVATE 2V2':'PRIVATE 1V1') : isAIMatch(this.mode) ? (this.matchRanked ? `1V1 · ${this.profile.name.toUpperCase()}` : '1V1 EXHIBITION') : 'PRACTICE');
   }
   showLobby(keepRoom=false) {
     this.playing = false;
@@ -1142,7 +1145,7 @@ class Game {
           this.ui.lobby.style.setProperty('--lobby-content-opacity',1-THREE.MathUtils.smoothstep(this.lobbyFade,0,.76));
         }
         this.player.visual.animate(dt, 0, 0);
-        if (this.lobbyCamera.pair) this.opponent.visual.animate(dt,0,0);
+        if (this.lobbyCamera.pair) this.privateMatch.stage.step(menuDt);
         this.lobbyCamera.openingTime=this.rewards.cratePreview.openTime;
         if (this.tab!=='settings') this.lobbyCamera.update(menuDt);
         this.lockerAccent.step(menuDt,this.player.group.position,this.player.group.rotation.y,
@@ -1193,7 +1196,7 @@ class Game {
       const blue = active.filter(p=>p.team==='blue');
       const red = active.filter(p=>p.team==='red');
       if (this.mode==='private') {
-        if (!frozen.has(this.opponent)) this.privateMatch.driveRemote(dt);
+        this.privateMatch.driveRemote(dt,frozen);
       } else if (isAIMatch(this.mode)) {
         for (const tactic of Object.values(this.teamTactics)) tactic.update(dt,this);
         for (const actor of active.slice(1)) {

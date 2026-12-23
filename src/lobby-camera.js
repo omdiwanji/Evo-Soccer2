@@ -116,7 +116,7 @@ class LobbyCamera {
     const shopMobileRoom=mobile ? .82+Math.max(0,.52-this.camera.aspect)*7.8+1.16*(1-smoothstep(innerHeight,540,740)) : 0;
     const athleteScale=this.model.scale.y;
     const presets={
-      pair:{x:0,y:1.29,z:0,distance:Math.max(5.8,3.6/this.camera.aspect),rise:.22,fov:42,screenY:mobile ? .43 : .52},
+      pair:{x:0,y:1,z:.56,distance:Math.max(4.6,7/this.camera.aspect),rise:.45,fov:42,screenY:mobile ? .42 : .54,screenX:mobile ? .5 : .41},
       play:{x:mobile ? -1.58 : -.92,y:1.37,z:-.91,distance:5.66+narrow*3.4,rise:.17,fov:42},
       athlete:{x:0,y:1.40,z:0,distance:5.37,rise:.39,fov:42,screenX:mobile ? .75 : .69},
       cold:{x:0,y:COLD_HERO.aim*athleteScale,z:0,distance:COLD_HERO.distance*athleteScale,

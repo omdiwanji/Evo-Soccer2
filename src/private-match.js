@@ -45,11 +45,19 @@ class PrivateMatch {
     function findRoom(id) { return document.getElementById('room-'+id); }
     this.leave.onclick=()=>{ this.close(); this.game.selectTab('play'); };
     window.addEventListener('pagehide',()=>this.close());
-    this.input=new PrivateInput();
+    this.stage=new TeamStage(game);
+    this.size=2;
+    this.fill=document.getElementById('team-fill');
+    this.fill.onclick=()=>this.action('fill',{fill:!this.room.fill});
+    for(const b of document.querySelectorAll('#room-format button'))b.onclick=()=>{
+      this.size=Number(b.dataset.size);
+      for(const option of b.parentElement.children)option.setAttribute('aria-pressed',String(option===b));
+    };
+    this.sides=[...document.querySelectorAll('#team-choice button')];
+    this.sides.forEach((b,side)=>b.onclick=()=>this.action('team',{side}));
     this.neutral=new PrivateInput();
     this.position=new THREE.Vector3();
     this.rotation=new THREE.Quaternion();
-    this.remoteCamera={forward:new THREE.Vector3(),right:new THREE.Vector3(),aimDirection:new THREE.Vector3(),aimElevation:0,turnRate:0};
     this.contacts=[];
     find('create').addEventListener('click',()=>this.requestSeat('create'));
     this.entry.addEventListener('submit',event=>{ event.preventDefault(); this.requestSeat('join'); });
@@ -62,8 +70,8 @@ class PrivateMatch {
     });
   }
 
-  get guest() { return this.session?.role==='guest'; }
-  get host() { return this.session?.role==='host'; }
+  get guest() { return !!this.session && !this.host; }
+  get host() { return !!this.session && this.room?.leader===this.session.id; }
 
   open(code='') {
     if (this.dialog.open) return;
@@ -75,15 +83,18 @@ class PrivateMatch {
     if (code) this.code.focus();
   }
 
+  outfit() {return {name:this.game.identity.value,look:this.game.locker.appearance()};}
+
   async send(action,body={},session=this.session) {
-    if(this.cloud) return CloudRoom.request(this.cloud,action,body,session);
-    const response=await fetch('/api/private',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token:session?.token,...body})
+    if(this.cloud)return CloudRoom.request(this.cloud,action,body,session);
+    const response=await fetch('/api/private/team',{
+      method:'POST',headers:{'Content-Type':'application/json'},keepalive:action==='leave',
+      body:JSON.stringify({action,token:session?.token,...body})
     });
-    if (response.status===204) return;
-    const message=await response.json().catch(()=>({error:'Private matches require the EVO Soccer room server.'}));
-    if (!response.ok) throw Error(message.error);
-    return message;
+    if(response.status===204)return;
+    const result=await response.json();
+    if(!response.ok)throw Error(result.error);
+    return result;
   }
 
   async requestSeat(action) {
@@ -94,14 +105,12 @@ class PrivateMatch {
     this.game.audio.unlock();
     this.status.textContent=action==='create' ? 'Creating room…' : 'Joining room…';
     try {
-      const session=await this.send(action,{code});
+      const session=await this.send(action,{code,data:{size:this.size,outfit:this.outfit()}});
       if (!this.dialog.open) { this.send('leave',{},session).catch(()=>{}); return; }
+      if(session.closed)throw Error('Room closed.');
       this.session=session;
-      // Keep the offline AI's original rig intact when friends change outfits.
-      const actor=this.game.opponent;
-      this.offlineVisual=actor.visual;
-      this.friendVisual??=new PlayerVisual(0x00a8ff,0xc58863,7);
-      this.swapVisual(this.friendVisual);
+      session.poll=()=>this.send('sync',{data:{channel:session.link?.online?session.link.topic:null,
+        outfit:this.started?undefined:this.outfit()}},session);
       this.entry.hidden=true;
       this.waiting.hidden=false;
       document.getElementById('private-room-code').textContent=session.code;
@@ -110,7 +119,7 @@ class PrivateMatch {
       this.share.value=invite.href;
       this.dialog.close();
       this.note.textContent='';
-      this.room=session;
+      this.room={...session};
       this.renderRoom();
       this.connect(session);
     } catch (error) { this.status.textContent=error.message; }
@@ -118,31 +127,19 @@ class PrivateMatch {
   }
 
   connect(session) {
-    const stream=this.cloud ? new CloudRoom(session,this.cloud) : new EventSource(`/api/private/events?token=${encodeURIComponent(session.token)}`);
+    const stream=new CloudRoom(session,this.cloud);
     this.stream=stream;
     const listen=(type,handle)=>stream.addEventListener(type,event=>{
       if (this.session===session) handle(JSON.parse(event.data));
     });
     listen('room',room=>this.updateRoom(room));
-    listen('look',data=>{
-      if (this.started || !this.room?.paired || data.round!==this.room.round || !data.look) return;
-      const name=DisplayName.clean(data.name)||'NovaStriker';
-      if (name!==this.remoteName) {
-        this.remoteName=name;
-        this.renderRoom();
-      }
-      const key=JSON.stringify(data.look);
-      if (this.lookKey===key) return;
-      const look=this.game.locker.validateLook(data.look);
-      look.aura=Object.hasOwn(EVO_AURAS,data.look.aura)?data.look.aura:'off';
-      this.remoteLook=look;
-      this.lookKey=key;
-      applyAthleteAppearance(this.game.opponent.visual,look);
-      this.renderRoom();
+    listen('input',data=>{
+      if(this.host && this.started && data.round===this.room.round)this.receiveInput(data);
+    });
+    listen('frame',state=>{
+      if(this.guest && this.started && state.id===this.room.leader && state.round===this.room.round)this.receiveFrame(state);
     });
     listen('closed',({message})=>this.closed(message));
-    listen('input',({keys,round})=>{ if (this.host && this.started && round===this.room.round) this.receiveInput(keys); });
-    listen('frame',state=>{ if (this.guest && this.started && state.round===this.room.round && !this.sentFinish) this.receiveFrame(state); });
     stream.onopen=()=>{ clearTimeout(this.reconnect); this.reconnect=null; };
     stream.onerror=()=>{
       if (!this.session || this.reconnect) return;
@@ -152,97 +149,103 @@ class PrivateMatch {
     };
   }
 
-  swapVisual(visual) {
-    const actor=this.game.opponent;
-    actor.group.remove(actor.visual.group,actor.visual.shadow);
-    actor.visual=visual;
-    actor.group.add(visual.group,visual.shadow);
-    visual.resetAnimation();
-  }
-
   updateRoom(room) {
-    const wasPlaying=this.started;
-    const changedSeat=this.session.role!==room.role;
-    this.session.role=room.role;
+    const g=this.game, promoted=this.guest && room.leader===room.id;
+    const old=this.room;
     this.room=room;
-    if (!room.paired || changedSeat) {
-      this.remoteName=this.remoteLook=this.lookKey=null;
-      this.note.textContent=changedSeat?'You are now the host.':'';
-    }
-    if (!room.started) {
-      this.started=false;
-      this.finalFrame=null;
-      if (wasPlaying && this.game.playing) this.game.showLobby(true);
-    } else if (!wasPlaying && Object.hasOwn(ARENA_NAMES,room.arena)) {
-      this.begin(room.arena);
+    if(promoted)this.note.textContent='You are now the host.';
+    if(room.arena && !this.started)this.begin(room.arena);
+    if(this.started){
+      if(!room.arena && room.result){
+        if(g.playing){
+          this.restoreStats(room.result.stats);
+          [g.blue,g.red]=room.result.score;
+          g.matchTime=0;
+          g.endMatch();
+        }
+        this.started=false;
+        this.finalResult=null;
+        this.pendingFinish=false;
+        g.audio.onContact=null;
+      }else if(room.arena){
+        if(promoted)this.promote();
+        if(old.leader!==room.leader && !promoted)this.latest=this.previous=null;
+        this.removeDepartures();
+      }
     }
     this.renderRoom();
   }
 
-  renderRoom() {
-    const g=this.game, room=this.room;
-    const active=!!this.session;
-    this.waiting.hidden=this.leave.hidden=!active;
-    g.ui.lobby.classList.toggle('in-room',active);
-    if (!g.lobbyStage.visible) return;
-    const paired=!!room?.paired && g.tab==='play';
-    this.tags.hidden=!paired;
-    g.lobbyCamera.pair=paired;
-    g.player.position.x=paired ? (this.host?-.74:.74) : 0;
-    const other=g.opponent;
-    other.group.visible=paired && !!this.remoteLook;
-    if (other.group.visible) {
-      other.group.scale.setScalar(1.35);
-      other.position.set(-g.player.position.x,0,0);
-      other.group.rotation.set(0,0,0);
-      other.label.visible=false;
+  removeDepartures(){
+    const g=this.game;
+    for(const p of this.players){
+      if(!p.seat || this.room.members.some(m=>m.id===p.seat) || p.left)continue;
+      p.left=true;
+      p.group.visible=false;
+      if(g.ball.owner===p)g.ball.owner=null;
+      g.toast(p.name+' LEFT');
     }
-    if (!active) return;
-    this.voted=this.host?room.hostVote:room.guestVote;
-    this.start.disabled=!room.ready || !this.remoteLook || room.started;
-    this.start.firstElementChild.textContent=room.started?'FINALIZING':!room.paired?'WAITING FOR PLAYER':
-      !room.ready || !this.remoteLook?'CONNECTING':this.voted?'CANCEL READY':'READY UP';
-    [...this.tags.children].forEach((tag,i)=>{
-      const ready=i?room.guestVote:room.hostVote;
-      tag.classList.toggle('ready',!!ready);
-      const mine=i?this.guest:this.host;
-      const label=document.createElement('b');
-      label.textContent=mine?g.identity.value:this.remoteName??'Connecting…';
-      tag.replaceChildren(label,(i?'GUEST':'HOST')+(mine?' · YOU':'')+(ready?'  ✓ READY':'  · NOT READY'));
-      if(mine) tag.append(g.identity.roomEdit);
-    });
+    this.active=this.players.filter(p=>!p.left);
+    g.liveActors=this.active;
   }
 
-  async startMatch() {
+  renderRoom(){
+    const g=this.game, r=this.room;
+    this.waiting.hidden=this.leave.hidden=!r;
+    g.ui.lobby.classList.toggle('in-room',!!r);
+    this.stage.lobby(this);
+    if(!r || !g.lobbyStage.visible)return;
+    const me=r.members.find(m=>m.id===r.id);
+    this.sides.forEach((button,i)=>{
+      const mine=me.slot%2===i, count=r.members.filter(m=>m.slot%2===i).length;
+      button.textContent=(i?'RED':'BLUE')+' '+count+'/'+r.size/2;
+      button.setAttribute('aria-pressed',String(mine));
+      button.disabled=mine||count>=r.size/2||me.ready||this.started;
+    });
+    this.fill.hidden=r.size!==4;
+    this.fill.disabled=!this.host||this.started;
+    this.fill.textContent='AI FILL '+(r.fill?'ON':'OFF');
+    this.fill.setAttribute('aria-pressed',String(r.fill));
+    this.voted=me.ready;
+    const missing=(r.fill?2:r.size)-r.members.length;
+    const connected=r.members.every(m=>m.online);
+    this.start.disabled=this.started||missing>0||!connected||!!this.busy;
+    this.start.firstElementChild.textContent=this.started?'FINALIZING':missing>0?'WAITING FOR '+missing:
+      !connected?'CONNECTING':me.ready?'CANCEL READY':'READY UP';
+  }
+
+  async action(action,options={}){
+    if(this.busy||!this.session)return;
+    this.busy=true;
     this.start.disabled=true;
     this.note.textContent='';
-    try {
-      await this.send(this.voted?'cancel':'ready',{code:String(this.room.round),arena:this.game.selectArena()});
-    } catch (error) { this.note.textContent=error.message; this.renderRoom(); }
+    const session=this.session;
+    try{
+      await this.send(action,{data:{...options,round:this.room.round,outfit:this.outfit()}});
+      // Polling is the single ordered source of roster changes.
+      await new Promise(resolve=>setTimeout(resolve,950));
+    }catch(err){this.note.textContent=err.message;}
+    finally{this.busy=false;if(this.session===session)this.renderRoom();}
   }
 
-  close() {
-    if (this.session) this.send('leave').catch(()=>{});
+  startMatch(){return this.action(this.voted?'cancel':'ready',{arena:this.game.selectArena()});}
+
+  close(){
+    if(this.session)this.send('leave').catch(()=>{});
     this.release();
-    if (this.dialog.open) this.dialog.close();
+    this.dialog.close();
   }
 
-  release() {
-    this.remoteName=null;
-    if (this.offlineVisual) {
-      this.swapVisual(this.offlineVisual);
-      this.offlineVisual=null;
-    }
+  release(){
     clearTimeout(this.reconnect);
     this.reconnect=null;
     this.stream?.close();
-    this.stream=this.session=this.room=this.remoteLook=this.lookKey=this.finalFrame=null;
+    this.stream=this.session=this.room=this.finalResult=null;
+    this.started=this.pendingFinish=false;
     this.share.hidden=true;
-    this.renderRoom();
-    this.started=false;
-    this.input.clear();
+    for(const p of this.stage.pool)p.group.visible=false;
     this.game.audio.onContact=null;
-    this.remoteCelebration=null;
+    this.renderRoom();
   }
 
   closed(message) {
@@ -256,44 +259,72 @@ class PrivateMatch {
   }
 
   begin(arena) {
-    this.game.identity.dialog.close();
-    const g=this.game;
+    const g=this.game,r=this.room;
+    g.identity.dialog.close();
     this.started=true;
-    this.game.lobbyCamera.pair=false;
+    this.stage.root.visible=g.lobbyCamera.pair=false;
     this.note.textContent='';
-    this.viewEpoch=null;
-    this.sequence=0;
-    this.sentFinish=false;
-    this.networkClock=0;
-    this.pendingTaps=0;
-    this.latest=this.previous=null;
-    this.epoch=0;
+    this.latest=this.previous=this.viewEpoch=this.remoteCelebration=this.goalVisual=null;
+    this.sequence=this.networkClock=this.pendingTaps=this.epoch=0;
     this.contacts.length=0;
-    this.goalVisual=null;
-    this.input.clear();
-    this.remoteContext=Object.assign(Object.create(g),{player:g.duelPlayers[1],camera:this.remoteCamera,toast:()=>{}});
-    this.remoteCamera.forward.set(0,0,-1);
-    this.remoteCamera.right.set(1,0,0);
-    this.remoteCamera.aimDirection.copy(this.remoteCamera.forward);
-    this.dialog.close();
+    this.players=this.stage.ensure(r.size);
+    for(const p of this.players){
+      const member=r.lineup.find(m=>m.slot===p.slot);
+      p.seat=member?.id;
+      p.left=false;
+      p.local=member?.id===r.id;
+      p.group.visible=p.label.visible=p.ring.visible=true;
+      p.marker.visible=p.local;
+      this.stage.dress(p,member,p.local,true);
+      p.remoteInput=new PrivateInput();
+      const camera={forward:new THREE.Vector3(0,0,-1),right:new THREE.Vector3(1,0,0),aimDirection:new THREE.Vector3(0,0,-1),aimElevation:0,turnRate:0};
+      p.context=Object.assign(Object.create(g),{player:p,camera,toast:()=>{}});
+    }
+    this.active=this.players;
+    this.me=this.players.find(p=>p.local);
+    g.selectTab('play');
     g.setMode('private');
     g.start(arena);
-    applyAthleteAppearance(g.player.visual,g.locker.appearance(),g.locker.squadColors(g.player.team));
-    if (this.remoteLook) applyAthleteAppearance(g.duelPlayers[this.host?1:0].visual,this.remoteLook);
-    this.actors=[...g.duelPlayers,...g.keeperSystem.active];
+    for(const p of this.players)p.brain.reset(g.matchDifficulty);
+    this.actors=[...this.players,...g.keeperSystem.active];
     this.nodes=this.actors.flatMap(actor=>[actor.group,...actor.visual.replayNodes(false)]);
-    if (this.host) g.audio.onContact=(...contact)=>{ if (this.contacts.length<12) this.contacts.push(contact); };
+    if(this.host)this.captureAudio();
   }
 
-  resetKickoff() {
+  captureAudio(){
+    this.game.audio.onContact=(...contact)=>{if(this.contacts.length<12)this.contacts.push(contact);};
+  }
+
+  promote(){
+    const g=this.game,b=this.latest;
+    if(b){
+      this.previous=b;
+      this.view(.1);
+      this.sequence=b.n;
+      this.epoch=b.epoch;
+      this.restoreStats(b.stats);
+      g.stats.lastTouch=this.actors[b.touch]??null;
+      if(b.stage){g.postGoal.reset();g.arena.resetGoal();g.resetKickoff();}
+    }
+    this.captureAudio();
+    g.toast('YOU ARE HOST');
+  }
+
+  resetKickoff(){
     this.epoch++;
-    this.input.clear();
     this.pendingTaps=0;
+    this.players.forEach((p,i)=>{
+      p.remoteInput.clear();
+      const side=i%2?-1:1;
+      p.reset(this.players.length===4?(i<2?-3:3):0,-side*(i<2?3.8:6.5),side===1?0:Math.PI);
+      p.group.visible=!p.left;
+    });
   }
 
-  receiveInput(keys) {
-    if (!this.input.receive(keys)) return;
-    const camera=this.remoteCamera;
+  receiveInput({keys,id}){
+    const p=this.active.find(p=>p.seat===id && !p.local);
+    if(!p||!p.remoteInput.receive(keys))return;
+    const camera=p.context.camera;
     camera.forward.set(Math.sin(keys[4]),0,Math.cos(keys[4]));
     camera.right.set(-camera.forward.z,0,camera.forward.x);
     camera.aimDirection.copy(camera.forward);
@@ -301,38 +332,64 @@ class PrivateMatch {
     camera.turnRate=THREE.MathUtils.clamp(keys[6],-5,5);
   }
 
-  driveRemote(dt) {
-    if (this.input.last!==-Infinity && performance.now()-this.input.last>700) this.input.clear();
-    this.actors[1].updateHuman(dt,this.input,this.game.ball,this.remoteContext);
-    this.input.pressed=0;
+  driveRemote(dt,frozen){
+    const g=this.game;
+    for(const tactic of Object.values(g.teamTactics))tactic.update(dt,g);
+    for(const p of this.active){
+      if(p.local||frozen.has(p))continue;
+      if(!p.seat){
+        p.brain.update(dt,g,[...this.active,...g.keeperSystem.active].filter(a=>a.team!==p.team));
+      }else{
+        const input=p.remoteInput;
+        if(input.last!==-Infinity && performance.now()-input.last>700)input.clear();
+        p.updateHuman(dt,input,g.ball,p.context);
+        input.pressed=0;
+      }
+    }
   }
 
-  requestSkip() {
-    if (!this.game.paused && this.latest?.stage==='replay') this.pendingTaps|=1<<PRIVATE_ACTIONS.indexOf('touch');
+  requestSkip(){
+    if(!this.game.paused && this.latest?.stage==='replay')this.pendingTaps|=1<<PRIVATE_ACTIONS.indexOf('touch');
   }
 
-  consumeReplayInput() {
-    const skip=this.input.tap('touch');
-    this.input.pressed=0;
+  consumeReplayInput(){
+    let skip=false;
+    for(const p of this.active){
+      if(p.remoteInput.tap('touch'))skip=true;
+      p.remoteInput.pressed=0;
+    }
     return skip;
   }
 
-  tick(dt) {
-    if (!this.session) return;
-    // Repeat appearance snapshots so late joins and reconnects recover automatically.
-    this.nextPulse=(this.nextPulse||0)-dt;
-    if (!this.started || this.sentFinish || this.finalFrame) {
-      if (this.nextPulse>0) return;
-      this.nextPulse=.55;
-      const round=this.room.round;
-      if (!this.started && this.room.paired) {
-        this.send('look',{data:{round,name:this.game.identity.value,look:this.game.locker.appearance()}}).catch(()=>{});
-      } else if (this.started && this.guest && this.sentFinish) {
-        this.send('finish',{code:String(round)}).catch(()=>{});
-      } else if (this.finalFrame) this.relay('frame',this.finalFrame,this.session);
+  stats(){
+    const s=this.game.stats;
+    return [this.players.map(p=>s.rows.get(p)),s.keeperSaves,s.clock];
+  }
+
+  restoreStats(stats){
+    const s=this.game.stats;
+    if(!Array.isArray(stats?.[0]))return;
+    this.players.forEach((p,i)=>{
+      const row=s.rows.get(p);
+      for(const key of Object.keys(row))row[key]=Number(stats[0][i]?.[key])||0;
+    });
+    s.clock=Number(stats[2])||0;
+    for(const team of ['blue','red'])s.keeperSaves[team]=Number(stats[1]?.[team])||0;
+  }
+
+  tick(dt){
+    if(!this.session || !this.started)return;
+    const {game:g}=this;
+    if(!g.playing){
+      if(this.host && !this.pendingFinish){
+        this.pendingFinish=true;
+        this.finalResult??={stats:this.stats(),score:[g.blue,g.red]};
+        this.send('finish',{data:{round:this.room.round,result:this.finalResult}}).catch(()=>{
+          this.pendingFinish=false;
+        });
+      }
       return;
     }
-    const {game:g}=this;
     this.networkClock+=dt;
     if (this.guest && !g.paused && g.playing) {
       PRIVATE_ACTIONS.forEach((name,i)=>{ if (g.input.tap(name)) this.pendingTaps|=1<<i; });
@@ -347,10 +404,10 @@ class PrivateMatch {
       const {forward,aimElevation,turnRate}=g.camera;
       const keys=[axis.x,axis.y,held,this.pendingTaps,Math.atan2(forward.x,forward.z),aimElevation,turnRate,g.input.resetCount];
       this.pendingTaps=0;
-      this.relay('input',{keys,round:this.room.round},session);
+      this.relay('input',{keys,id:session.id,round:this.room.round},session);
     } else if (this.sending!==session) {
       const data=this.frame();
-      if (data.finished) this.finalFrame=data;
+
       this.relay('frame',data,session);
     }
   }
@@ -368,25 +425,26 @@ class PrivateMatch {
       const {position:p,quaternion:q}=node;
       pose.push(round(p.x),round(p.y),round(p.z),round(q.x),round(q.y),round(q.z),round(q.w));
     }
-    const m=this.actors[1].movement, k=this.actors[1].kicks;
+    const drive=this.players.map(({movement:m,kicks:k})=>[m.stamina,m.shieldTime,m.shieldRecharge,m.shielding,m.shieldNeedsRelease,m.cooldown,k.charge?.key,k.charge?.time]);
     const event=g.postGoal.event;
     const stage=g.postGoal.stage;
     const finished=!g.playing;
-    return { round:this.room.round,n:++this.sequence,epoch:this.epoch,score:[g.blue,g.red],clock:g.matchTime,kickoff:g.kickoffTime,
+    return { id:this.session.id, touch:this.actors.indexOf(g.stats.lastTouch), scorer:this.players.indexOf(event?.scorer), round:this.room.round,n:++this.sequence,epoch:this.epoch,score:[g.blue,g.red],clock:g.matchTime,kickoff:g.kickoffTime,
       pose, velocity:this.actors.flatMap(actor=>actor.velocity.toArray().map(round)), owner:this.actors.indexOf(ball.owner),
       ball:[...ball.position.toArray(),...ball.mesh.quaternion.toArray(),...ball.velocity.toArray(),ball.spinY,ball.reboundTime].map(round),
-      drive:[m.stamina,m.shieldTime,m.shieldRecharge,m.shielding,m.shieldNeedsRelease,m.cooldown,k.charge?.key,k.charge?.time],
+      drive,
       stage, goal:event && [event.origin.toArray(),event.explosion,event.scorer?.team,event.strike?.speed,
         stage==='celebration' && g.postGoal.emoting && [5,6].includes(g.postGoal.pose) ? g.postGoal.pose : null],
       camera:stage && [...g.cameraThree.position.toArray(),...g.cameraThree.quaternion.toArray(),g.cameraThree.fov],
       contacts:this.contacts.splice(0),finished,
-      stats:finished && [this.actors.slice(0,2).map(actor=>g.stats.rows.get(actor)),g.stats.keeperSaves] };
+      stats:this.stats() };
   }
 
   receiveFrame(state) {
     if (!Number.isInteger(state.n) || !Array.isArray(state.pose) || state.pose.length!==this.nodes.length*7 ||
         !Array.isArray(state.ball) || !Array.isArray(state.velocity) || !Array.isArray(state.drive) || !Array.isArray(state.score)) return;
     if (this.latest && state.n<=this.latest.n) return;
+    if(state.drive.length!==this.players.length||!state.drive.every(Array.isArray))return;
     const from=this.latest;
     this.latest=state;
     this.previous=from?.epoch===state.epoch && from.stage===state.stage ? from : state;
@@ -394,7 +452,7 @@ class PrivateMatch {
     const g=this.game;
     const pose=state.stage==='celebration' ? state.goal?.[4] : null;
     if ((pose===5 || pose===6) && !this.remoteCelebration) {
-      this.remoteCelebration=this.actors.slice(0,2).find(actor=>actor.team===state.goal[2]);
+      this.remoteCelebration=this.players[state.scorer];
       if (this.remoteCelebration) {
         this.remoteCelebration.visual.flow.reset();
         g.postGoal.accent.start(pose,pose===5 ? 0x42cef0 : 0xc3f2ff,pose===5 ? CELEBRATION_TIME-TIDAL_RUN_UP : undefined);
@@ -417,7 +475,7 @@ class PrivateMatch {
       g.cosmetics.goal(origin,explosion,g.arena);
       g.arena.cueGoal(g.arena.lighting.cue(explosion,team,origin),g.renderer);
       g.ui.goalTitle.textContent=state.stage==='replay' ? 'GOAL REPLAY' : `${team.toUpperCase()} GOAL`;
-      g.ui.goalScorer.textContent=g.duelPlayers[team==='red'?1:0].name;
+      g.ui.goalScorer.textContent=this.players[state.scorer]?.name??team.toUpperCase();
       g.ui.goalSpeed.textContent=speed ? `${Math.round(speed*3.6)} KM/H` : '';
       g.ui.goalExtra.hidden=false;
       g.ui.hud.classList.add('is-cinematic');
@@ -437,7 +495,10 @@ class PrivateMatch {
       const {x,y,z,w}=actor.group.quaternion;
       actor.facing=Math.atan2(2*(x*z+w*y),1-2*(x*x+y*y));
       actor.velocity.fromArray(b.velocity,i*3);
-      if (i<2) {
+      if (i<this.players.length) {
+        const m=actor.movement;
+        [m.stamina,m.shieldTime,m.shieldRecharge,m.shielding,m.shieldNeedsRelease,m.cooldown]=b.drive[i];
+        actor.ring.visible=!b.stage;
         actor.visual.syncSkin();
         if (actor!==this.remoteCelebration) actor.visual.flow.step(dt,actor.velocity.length(),{},actor.visual.motion.phase);
         actor.label.visible=!b.stage;
@@ -457,9 +518,8 @@ class PrivateMatch {
     g.kickoffTime=b.kickoff;
     g.goalPause=Number(Boolean(b.stage));
     g.ui.skipReplay.hidden=b.stage!=='replay';
-    const p=g.player,m=p.movement, k=p.kicks;
-    [m.stamina,m.shieldTime,m.shieldRecharge,m.shielding,m.shieldNeedsRelease,m.cooldown]=b.drive;
-    k.charge=b.drive[6] ? {key:b.drive[6],time:b.drive[7]} : null;
+    const p=g.player,drive=b.drive[p.slot];
+    p.kicks.charge=drive[6]?{key:drive[6],time:drive[7]}:null;
     g.ui.kickoff.classList.toggle('show',b.kickoff>0);
     updateClockText(g.ui.kickoff,b.kickoff ? Math.ceil(b.kickoff) : '');
     g.ui.state.textContent=b.stage ? 'GOAL' : b.kickoff ? 'KICKOFF' : 'LIVE';
@@ -475,11 +535,5 @@ class PrivateMatch {
     g.aimGuide.update(g,!b.stage && !b.kickoff);
     g.updateBallLocator();
     g.updateUI();
-    if (b.finished && b.stats) {
-      b.stats[0].forEach((row,i)=>Object.assign(g.stats.rows.get(this.actors[i]),row));
-      Object.assign(g.stats.keeperSaves,b.stats[1]);
-      this.sentFinish=true;
-      g.endMatch();
-    }
   }
 }
